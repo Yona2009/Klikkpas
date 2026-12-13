@@ -1,98 +1,275 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useRouter } from "expo-router";
+import {
+  ArrowRight,
+  Music2,
+  ShieldCheck,
+  Ticket,
+  UserRound,
+} from "lucide-react-native";
+import {
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  Pressable,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { COLORS } from "../constants";
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+export default function WelcomeScreen() {
+  const router = useRouter();
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" />
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topSection}>
+          <View style={styles.logoContainer}>
+            <LinearGradient
+              colors={["#F2D99A", "#B89143"]}
+              style={styles.logo}
+            >
+              <Music2 size={27} color="#080808" strokeWidth={2.5} />
+            </LinearGradient>
+          </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+          <Text style={styles.brand}>KLIKKPAS</Text>
+          <Text style={styles.tagline}>YOUR GATEWAY TO LIVE EXPERIENCES</Text>
+        </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        <View style={styles.heroSection}>
+          <View style={styles.ticketIcon}>
+            <Ticket size={34} color={COLORS.primary} />
+          </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+          <Text style={styles.heading}>
+            Every Moment{"\n"}
+            <Text style={styles.headingGold}>Deserves a Ticket.</Text>
+          </Text>
+
+          <Text style={styles.description}>
+            Discover unforgettable concerts and enjoy every moment with
+            KlikkPas.
+          </Text>
+        </View>
+
+        <View style={styles.selectionSection}>
+          <Text style={styles.sectionTitle}>GET STARTED</Text>
+          <Text style={styles.sectionSubtitle}>
+            Choose how you want to use KlikkPas
+          </Text>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.optionCard,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.replace("/(tabs)")}
+          >
+            <View style={styles.optionIcon}>
+              <UserRound size={23} color={COLORS.primary} />
+            </View>
+
+            <View style={styles.optionText}>
+              <Text style={styles.optionTitle}>Continue as Customer</Text>
+              <Text style={styles.optionDescription}>
+                Explore concerts and purchase tickets.
+              </Text>
+            </View>
+
+            <ArrowRight size={20} color={COLORS.primary} />
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.optionCard,
+              styles.staffCard,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => router.push("/staff/login")}
+          >
+            <View style={styles.optionIcon}>
+              <ShieldCheck size={23} color={COLORS.primary} />
+            </View>
+
+            <View style={styles.optionText}>
+              <Text style={styles.optionTitle}>Continue as Staff</Text>
+              <Text style={styles.optionDescription}>
+                Access staff tools and scan event tickets.
+              </Text>
+            </View>
+
+            <ArrowRight size={20} color={COLORS.primary} />
+          </Pressable>
+        </View>
+
+        <View style={styles.footer}>
+          <View style={styles.footerLine} />
+          <Text style={styles.footerText}>
+            EXPERIENCE MORE. WORRY LESS.
+          </Text>
+          <Text style={styles.copyright}>© 2026 KLIKKPAS</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: COLORS.background,
+  },
+  container: {
+    flexGrow: 1,
+    paddingHorizontal: 25,
+    paddingTop: 48,
+    paddingBottom: 25,
+    justifyContent: "space-between",
+  },
+  topSection: {
+    alignItems: "center",
+  },
+  logoContainer: {
+    marginBottom: 13,
+  },
+  logo: {
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brand: {
+    color: COLORS.text,
+    fontSize: 23,
+    fontWeight: "900",
+    letterSpacing: 4,
+  },
+  tagline: {
+    color: COLORS.textMuted,
+    fontSize: 8,
+    fontWeight: "700",
+    letterSpacing: 2,
+    marginTop: 7,
   },
   heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    marginTop: 65,
+    marginBottom: 48,
+  },
+  ticketIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    backgroundColor: "rgba(214,180,106,0.09)",
+    borderWidth: 1,
+    borderColor: COLORS.borderGold,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 24,
+  },
+  heading: {
+    color: COLORS.text,
+    fontSize: 31,
+    fontWeight: "900",
+    textAlign: "center",
+    lineHeight: 40,
+    letterSpacing: -0.8,
+  },
+  headingGold: {
+    color: COLORS.primary,
+  },
+  description: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    lineHeight: 21,
+    textAlign: "center",
+    marginTop: 15,
+    maxWidth: 290,
+  },
+  selectionSection: {
+    gap: 12,
+  },
+  sectionTitle: {
+    color: COLORS.primary,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
+  sectionSubtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginBottom: 5,
+  },
+  optionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderGold,
+    borderRadius: 19,
+    padding: 16,
+    minHeight: 86,
+    gap: 13,
+  },
+  staffCard: {
+    backgroundColor: "#111111",
+    borderColor: COLORS.border,
+  },
+  optionIcon: {
+    width: 45,
+    height: 45,
+    borderRadius: 14,
+    backgroundColor: "rgba(214,180,106,0.09)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  optionText: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: 5,
   },
-  title: {
-    textAlign: 'center',
+  optionTitle: {
+    color: COLORS.text,
+    fontSize: 13,
+    fontWeight: "800",
   },
-  code: {
-    textTransform: 'uppercase',
+  optionDescription: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    lineHeight: 15,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  pressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.985 }],
+  },
+  footer: {
+    alignItems: "center",
+    marginTop: 45,
+  },
+  footerLine: {
+    width: 42,
+    height: 2,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: 5,
+    marginBottom: 13,
+  },
+  footerText: {
+    color: COLORS.textMuted,
+    fontSize: 8,
+    fontWeight: "800",
+    letterSpacing: 1.8,
+  },
+  copyright: {
+    color: COLORS.textMuted,
+    fontSize: 9,
+    marginTop: 9,
   },
 });
