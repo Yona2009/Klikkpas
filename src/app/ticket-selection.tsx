@@ -1,8 +1,9 @@
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,13 +17,24 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  Eye,
   MapPin,
   Minus,
   Plus,
   ShieldCheck,
   Ticket,
+  X,
   type LucideIcon,
 } from "lucide-react-native";
+
+import {
+  VenueMapSvg,
+  StageView3D,
+  getVenueLayout,
+  getZoneSeat,
+  type MapSeat,
+  type VenueKey,
+} from "@/components/venue/VenueMap";
 
 const COLORS = {
   background: "#080808",
@@ -38,16 +50,13 @@ const COLORS = {
   muted: "#8E8E99",
   border: "rgba(255,255,255,0.08)",
   ink: "#15110A",
-  vip: "#D4AF37",
-  premium: "#8C72D6",
-  regular: "#438ACB",
 };
 
 const PAD = 22;
 const MAX_QUANTITY = 6;
 const SERVICE_FEE = 5000;
 
-const STEPS = ["Tickets", "Review", "Payment"];
+type VenueType = VenueKey;
 
 type TicketCategory = {
   id: string;
@@ -56,37 +65,144 @@ type TicketCategory = {
   price: number;
   availability: string;
   color: string;
+  group: string;
 };
-
-const TICKET_CATEGORIES: TicketCategory[] = [
-  {
-    id: "vip",
-    name: "VIP",
-    description: "Closest view to the stage",
-    price: 450000,
-    availability: "120 tickets available",
-    color: COLORS.vip,
-  },
-  {
-    id: "premium",
-    name: "Premium",
-    description: "Great view and comfortable area",
-    price: 300000,
-    availability: "350 tickets available",
-    color: COLORS.premium,
-  },
-  {
-    id: "regular",
-    name: "Regular",
-    description: "Standard concert experience",
-    price: 180000,
-    availability: "800 tickets available",
-    color: COLORS.regular,
-  },
-];
 
 const formatPrice = (value: number) =>
   `Rp${Math.max(0, value).toLocaleString("id-ID")}`;
+
+const makeCategory = (
+  id: string,
+  name: string,
+  description: string,
+  price: number,
+  color: string,
+  group: string,
+): TicketCategory => ({
+  id,
+  name,
+  description,
+  price,
+  availability: "Available",
+  color,
+  group,
+});
+
+/* ---------- Venue ticket data ---------- */
+
+const JIS_TICKETS: TicketCategory[] = [
+  makeCategory("vip", "VIP Package", "Standing area closest to the stage", 6000000, "#F04462", "VIP"),
+  makeCategory("festival-a", "Festival A", "Unnumbered area near the stage", 4500000, "#9580E8", "Festival"),
+  makeCategory("festival-b", "Festival B", "Area behind Festival A", 3800000, "#65D3D4", "Festival"),
+  makeCategory("cat-1", "CAT 1", "Numbered seating", 4000000, "#2879E8", "Category"),
+  makeCategory("cat-2", "CAT 2", "Numbered seating", 3550000, "#E95B9F", "Category"),
+  makeCategory("cat-3", "CAT 3", "Numbered seating", 2700000, "#F0C52F", "Category"),
+  makeCategory("cat-4", "CAT 4", "Numbered seating", 2400000, "#42CE83", "Category"),
+  makeCategory("cat-5", "CAT 5", "Numbered seating", 1700000, "#C34AE0", "Category"),
+  makeCategory("cat-6", "CAT 6", "Numbered seating", 1300000, "#F07842", "Category"),
+];
+
+const createGBKTickets = (basePrice: number): TicketCategory[] => {
+  const tickets: TicketCategory[] = [];
+
+  ["A", "B", "C", "D"].forEach((zone) => {
+    tickets.push(
+      makeCategory(
+        `vip-${zone.toLowerCase()}`,
+        `VIP ${zone}`,
+        `Premium VIP section ${zone}`,
+        Math.round(basePrice * 2.5),
+        "#A18BEA",
+        "VIP",
+      ),
+    );
+  });
+
+  ["A", "B", "C", "D"].forEach((zone) => {
+    tickets.push(
+      makeCategory(
+        `p-${zone.toLowerCase()}`,
+        `P-${zone}`,
+        `Premium section ${zone}`,
+        Math.round(basePrice * 1.8),
+        "#F18EAA",
+        "Premium",
+      ),
+    );
+  });
+
+  for (let section = 1; section <= 12; section++) {
+    tickets.push(
+      makeCategory(
+        `section-${section}`,
+        `Section ${section}`,
+        `Stadium seating section ${section}`,
+        Math.round(basePrice * 1.4),
+        "#F0A51C",
+        "Numbered Seating",
+      ),
+    );
+  }
+
+  for (let section = 1; section <= 12; section++) {
+    ["A", "B"].forEach((side) => {
+      tickets.push(
+        makeCategory(
+          `section-${section}${side.toLowerCase()}`,
+          `${section}${side}`,
+          `Upper seating ${section}${side}`,
+          basePrice,
+          "#E94E83",
+          "Upper Seating",
+        ),
+      );
+    });
+  }
+
+  return tickets;
+};
+
+const createArenaTickets = (basePrice: number): TicketCategory[] => [
+  makeCategory("vip-squad", "VIP Squad", "Premium area closest to the stage", Math.round(basePrice * 2.5), "#2879E8", "VIP"),
+  makeCategory("neo-city-1", "NEO CITY 1", "Inner standing area", Math.round(basePrice * 1.8), "#D4F52C", "NEO CITY"),
+  makeCategory("neo-city-2", "NEO CITY 2", "Inner standing area", Math.round(basePrice * 1.8), "#D4F52C", "NEO CITY"),
+  makeCategory("neo-city-3", "NEO CITY 3", "Inner standing area", Math.round(basePrice * 1.8), "#D4F52C", "NEO CITY"),
+  makeCategory("neo-city-4", "NEO CITY 4", "Inner standing area", Math.round(basePrice * 1.8), "#D4F52C", "NEO CITY"),
+  makeCategory("cat-1", "CAT 1", "Premium numbered seating", Math.round(basePrice * 2), "#F36A27", "Category"),
+  makeCategory("cat-2", "CAT 2", "Numbered seating", Math.round(basePrice * 1.7), "#C52B38", "Category"),
+  makeCategory("cat-3", "CAT 3", "Numbered seating", Math.round(basePrice * 1.4), "#8551B8", "Category"),
+  makeCategory("cat-4", "CAT 4", "Numbered seating", Math.round(basePrice * 1.2), "#E77DBB", "Category"),
+  makeCategory("cat-5", "CAT 5", "Standard numbered seating", basePrice, "#159C55", "Category"),
+];
+
+const detectVenue = (
+  venueId: string,
+  location: string,
+): VenueType => {
+  const value = `${venueId} ${location}`.toLowerCase();
+
+  if (value.includes("gbk") || value.includes("gelora bung karno")) {
+    return "gbk";
+  }
+
+  if (value.includes("jakarta arena") || value.includes("indonesia arena")) {
+    return "arena";
+  }
+
+  return "jis";
+};
+
+const VENUE_NAMES: Record<VenueType, string> = {
+  jis: "Jakarta International Stadium",
+  gbk: "Gelora Bung Karno",
+  arena: "Jakarta Arena",
+};
+
+const VENUE_DESCRIPTIONS: Record<VenueType, string> = {
+  jis: "VIP, Festival, and CAT numbered seating",
+  gbk: "VIP, premium, and numbered stadium sections",
+  arena: "VIP Squad, NEO CITY, and CAT sections",
+};
 
 /* ---------- Small components ---------- */
 
@@ -107,147 +223,6 @@ function MetaRow({
   );
 }
 
-function StepButton({
-  icon: Icon,
-  label,
-  onPress,
-  disabled,
-  primary = false,
-}: {
-  icon: LucideIcon;
-  label: string;
-  onPress: () => void;
-  disabled: boolean;
-  primary?: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        styles.stepBtn,
-        primary && styles.stepBtnPrimary,
-        disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
-      ]}
-    >
-      <Icon size={17} color={primary ? COLORS.ink : COLORS.white} />
-    </Pressable>
-  );
-}
-
-function SummaryRow({
-  label,
-  value,
-  total = false,
-}: {
-  label: string;
-  value: string;
-  total?: boolean;
-}) {
-  return (
-    <View style={styles.summaryRow}>
-      <Text style={total ? styles.totalLabel : styles.summaryLabel}>
-        {label}
-      </Text>
-
-      <Text style={total ? styles.totalValue : styles.summaryValue}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-/* ---------- Progress indicator ---------- */
-
-function StepIndicator() {
-  const currentStep = 0;
-
-  return (
-    <View style={styles.steps}>
-      {STEPS.map((label, index) => {
-        const active = index === currentStep;
-        const completed = index < currentStep;
-
-        return (
-          <View key={label} style={styles.step}>
-            <View
-              style={[
-                styles.stepBar,
-                (active || completed) && styles.stepBarActive,
-              ]}
-            />
-
-            <Text
-              style={[
-                styles.stepLabel,
-                active && styles.stepLabelActive,
-                completed && styles.stepLabelCompleted,
-              ]}
-            >
-              {label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/* ---------- Venue map ---------- */
-
-function VenueZone({
-  category,
-  selected,
-  onPress,
-  variant,
-}: {
-  category: TicketCategory;
-  selected: boolean;
-  onPress: () => void;
-  variant: "vip" | "premium" | "regular";
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`Select ${category.name} category`}
-      accessibilityState={{ selected }}
-      style={({ pressed }) => [
-        styles.venueZone,
-        styles[`venueZone_${variant}`],
-        {
-          borderColor: selected ? category.color : COLORS.border,
-          backgroundColor: selected
-            ? `${category.color}30`
-            : `${category.color}12`,
-        },
-        selected && styles.venueZoneSelected,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View
-        style={[
-          styles.zoneIndicator,
-          { backgroundColor: category.color },
-        ]}
-      />
-
-      <Text style={[styles.zoneName, { color: category.color }]}>
-        {category.name}
-      </Text>
-
-      <Text style={styles.zoneHint}>
-        {selected ? "Selected" : "Tap to select"}
-      </Text>
-    </Pressable>
-  );
-}
-
 /* ---------- Screen ---------- */
 
 export default function TicketSelectionScreen() {
@@ -259,85 +234,79 @@ export default function TicketSelectionScreen() {
     artist: string;
     category: string;
     date: string;
+    dateStart: string;
+    dateEnd: string;
+    venueId: string;
     location: string;
     price: string;
     poster: string;
     tag: string;
   }>();
 
-  const [selectedCategoryId, setSelectedCategoryId] = useState<
-    string | null
-  >(null);
-
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [seat, setSeat] = useState<MapSeat | null>(null);
+  const [viewOpen, setViewOpen] = useState(false);
 
   const title = params.title || "Untitled event";
   const artist = params.artist || "Unknown artist";
-  const date = params.date || "Date to be announced";
+  const date =
+    params.date ||
+    (params.dateStart && params.dateEnd
+      ? `${params.dateStart} – ${params.dateEnd}`
+      : "Date to be announced");
   const location = params.location || "Location to be announced";
   const poster = params.poster || "";
 
-  // Ambil harga Regular dari halaman Explore.
+  const venue = detectVenue(params.venueId || "", location);
+  const venueName = VENUE_NAMES[venue];
+
+  const layout = useMemo(() => getVenueLayout(venue), [venue]);
+
   const eventRegularPrice = Number(
     (params.price || "").replace(/[^\d]/g, ""),
   );
 
-  // Harga dasar Regular.
-  const regularPrice =
-    eventRegularPrice > 0
-      ? eventRegularPrice
-      : TICKET_CATEGORIES.find((item) => item.id === "regular")?.price ?? 0;
+  const regularPrice = eventRegularPrice > 0 ? eventRegularPrice : 180000;
 
-  // Harga Premium 160% dan VIP 250% dari Regular.
-  const ticketCategories = TICKET_CATEGORIES.map((item) => {
-    if (item.id === "regular") {
-      return {
-        ...item,
-        price: regularPrice,
-      };
-    }
-
-    if (item.id === "premium") {
-      return {
-        ...item,
-        price: Math.round(regularPrice * 1.6),
-      };
-    }
-
-    if (item.id === "vip") {
-      return {
-        ...item,
-        price: Math.round(regularPrice * 2.5),
-      };
-    }
-
-    return item;
-  });
+  const ticketCategories = useMemo(() => {
+    if (venue === "jis") return JIS_TICKETS;
+    if (venue === "gbk") return createGBKTickets(regularPrice);
+    return createArenaTickets(regularPrice);
+  }, [venue, regularPrice]);
 
   const selectedCategory =
-    ticketCategories.find(
-      (item) => item.id === selectedCategoryId,
-    ) ?? null;
+    ticketCategories.find((item) => item.id === selectedCategoryId) ?? null;
 
   const unitPrice = selectedCategory?.price ?? 0;
   const subtotal = selectedCategory ? unitPrice * quantity : 0;
-  const total = selectedCategory
-    ? subtotal + SERVICE_FEE
-    : 0;
+  const total = selectedCategory ? subtotal + SERVICE_FEE : 0;
+
+  const viewSeat: MapSeat | null =
+    selectedCategoryId === null
+      ? null
+      : seat && seat.catId === selectedCategoryId
+        ? seat
+        : getZoneSeat(layout, selectedCategoryId);
 
   const decrease = () => {
     setQuantity((current) => Math.max(1, current - 1));
   };
 
   const increase = () => {
-    setQuantity((current) =>
-      Math.min(MAX_QUANTITY, current + 1),
-    );
+    setQuantity((current) => Math.min(MAX_QUANTITY, current + 1));
   };
 
   const handleSelectCategory = (categoryId: string) => {
     setSelectedCategoryId(categoryId);
     setQuantity(1);
+    setSeat(null);
+  };
+
+  const handleMapSelect = (categoryId: string, mapSeat?: MapSeat) => {
+    setSelectedCategoryId(categoryId);
+    setQuantity(1);
+    setSeat(mapSeat ?? null);
   };
 
   const handleContinue = () => {
@@ -351,7 +320,12 @@ export default function TicketSelectionScreen() {
         artist,
         category: params.category || "",
         ticketCategory: selectedCategory.name,
+        ticketCategoryId: selectedCategory.id,
         date,
+        dateStart: params.dateStart || "",
+        dateEnd: params.dateEnd || "",
+        venueId: params.venueId || venue,
+        venueName,
         location,
         price: String(unitPrice),
         poster,
@@ -368,11 +342,7 @@ export default function TicketSelectionScreen() {
     <>
       <StatusBar style="light" />
 
-      <SafeAreaView
-        style={styles.safe}
-        edges={["top", "bottom"]}
-      >
-        {/* HEADER */}
+      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         <View style={styles.header}>
           <Pressable
             onPress={() => router.back()}
@@ -388,7 +358,6 @@ export default function TicketSelectionScreen() {
           </Pressable>
 
           <Text style={styles.headerTitle}>Select tickets</Text>
-
           <View style={styles.headerSpacer} />
         </View>
 
@@ -396,25 +365,16 @@ export default function TicketSelectionScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
         >
-          <StepIndicator />
-
           <Text style={styles.pageTitle}>Choose your tickets</Text>
-
           <Text style={styles.pageSubtitle}>
             Select your preferred area on the venue map.
           </Text>
 
-          {/* EVENT */}
           <View style={styles.eventCard}>
             {poster ? (
-              <Image
-                source={{ uri: poster }}
-                style={styles.poster}
-              />
+              <Image source={{ uri: poster }} style={styles.poster} />
             ) : (
-              <View
-                style={[styles.poster, styles.posterFallback]}
-              >
+              <View style={[styles.poster, styles.posterFallback]}>
                 <Ticket size={26} color={COLORS.gold} />
               </View>
             )}
@@ -423,24 +383,34 @@ export default function TicketSelectionScreen() {
               <Text style={styles.artist} numberOfLines={1}>
                 {artist}
               </Text>
-
               <Text style={styles.eventTitle} numberOfLines={2}>
                 {title}
               </Text>
-
               <MetaRow icon={CalendarDays} text={date} />
               <MetaRow icon={MapPin} text={location} />
             </View>
           </View>
 
-          {/* VENUE MAP */}
+          <View style={styles.venueInfoCard}>
+            <View style={styles.venueInfoTop}>
+              <View style={styles.venueIcon}>
+                <MapPin size={18} color={COLORS.gold} />
+              </View>
+
+              <View style={styles.venueInfoText}>
+                <Text style={styles.venueInfoLabel}>SELECTED VENUE</Text>
+                <Text style={styles.venueInfoName}>{venueName}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.venueInfoDescription}>
+              {VENUE_DESCRIPTIONS[venue]}
+            </Text>
+          </View>
+
           <View style={styles.sectionHead}>
             <View>
               <Text style={styles.sectionTitle}>Venue map</Text>
-
-              <Text style={styles.sectionSubtitle}>
-                Tap an area to choose your ticket
-              </Text>
             </View>
 
             <View style={styles.livePill}>
@@ -450,113 +420,89 @@ export default function TicketSelectionScreen() {
           </View>
 
           <View style={styles.venueCard}>
-            <LinearGradient
-              colors={[
-                "rgba(212,175,55,0.08)",
-                "rgba(18,18,24,0.1)",
-              ]}
-              style={StyleSheet.absoluteFill}
+            <VenueMapSvg
+              venue={venue}
+              categories={ticketCategories}
+              selectedId={selectedCategoryId}
+              selectedSeat={seat}
+              onSelect={handleMapSelect}
             />
+          </View>
 
-            <View style={styles.stage}>
-              <View style={styles.stageLight} />
-
-              <Text style={styles.stageLabel}>STAGE</Text>
-
-              <Text style={styles.stageSub}>
-                MAIN PERFORMANCE AREA
+          <View style={styles.sectionHead}>
+            <View>
+              <Text style={styles.sectionTitle}>Ticket categories</Text>
+              <Text style={styles.sectionSubtitle}>
+                {ticketCategories.length} available ticket sections
               </Text>
-            </View>
-
-            <View style={styles.venueDivider}>
-              <View style={styles.venueDividerLine} />
-
-              <Text style={styles.venueDividerText}>
-                FRONT AREA
-              </Text>
-
-              <View style={styles.venueDividerLine} />
-            </View>
-
-            <VenueZone
-              category={ticketCategories[0]}
-              selected={selectedCategoryId === "vip"}
-              onPress={() => handleSelectCategory("vip")}
-              variant="vip"
-            />
-
-            <View style={styles.premiumRow}>
-              <VenueZone
-                category={ticketCategories[1]}
-                selected={selectedCategoryId === "premium"}
-                onPress={() => handleSelectCategory("premium")}
-                variant="premium"
-              />
-
-              <View style={styles.mapAisle}>
-                <View style={styles.mapAisleLine} />
-
-                <Text style={styles.mapAisleText}>AISLE</Text>
-
-                <View style={styles.mapAisleLine} />
-              </View>
-
-              <View style={styles.premiumDecoration}>
-                <View style={styles.premiumDecorationLine} />
-                <Text style={styles.premiumDecorationText}>
-                  PREMIUM
-                </Text>
-                <View style={styles.premiumDecorationLine} />
-              </View>
-            </View>
-
-            <VenueZone
-              category={ticketCategories[2]}
-              selected={selectedCategoryId === "regular"}
-              onPress={() => handleSelectCategory("regular")}
-              variant="regular"
-            />
-
-            <View style={styles.venueFooter}>
-              <Text style={styles.venueFooterText}>
-                REAR AREA
-              </Text>
-
-              <View style={styles.venueFooterLine} />
             </View>
           </View>
 
-          {/* MAP LEGEND */}
-          <View style={styles.legend}>
-            {ticketCategories.map((category) => (
-              <View key={category.id} style={styles.legendItem}>
+          {ticketCategories.map((category) => {
+            const selected = selectedCategoryId === category.id;
+
+            return (
+              <Pressable
+                key={category.id}
+                onPress={() => handleSelectCategory(category.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.categoryCard,
+                  selected && {
+                    borderColor: category.color,
+                    backgroundColor: `${category.color}12`,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
                 <View
                   style={[
-                    styles.legendDot,
+                    styles.categoryColor,
                     { backgroundColor: category.color },
                   ]}
                 />
 
-                <Text style={styles.legendText}>
-                  {category.name}
-                </Text>
-              </View>
-            ))}
-          </View>
+                <View style={styles.categoryInfo}>
+                  <Text style={styles.categoryName}>{category.name}</Text>
+                  <Text style={styles.categoryDescription}>
+                    {category.description}
+                  </Text>
+                  <Text style={styles.categoryAvailability}>
+                    {category.availability}
+                  </Text>
+                </View>
 
-          {/* SELECTED CATEGORY */}
+                <View style={styles.categoryPriceWrap}>
+                  <Text style={styles.categoryPrice}>
+                    {formatPrice(category.price)}
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.radio,
+                      selected && { borderColor: category.color },
+                    ]}
+                  >
+                    {selected && (
+                      <View
+                        style={[
+                          styles.radioInner,
+                          { backgroundColor: category.color },
+                        ]}
+                      />
+                    )}
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
+
           <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>
-              Selected category
-            </Text>
-
+            <Text style={styles.sectionTitle}>Selected ticket</Text>
             <View style={styles.demoPill}>
               <Text style={styles.demoText}>
-                {selectedCategory?.id === "regular"
-                  ? "FROM EXPLORE"
-                  : selectedCategory
-                    ? "PRICE CALCULATED"
-                    : "TICKET PRICE"}
+                {selectedCategory ? "SELECTED" : "NOT SELECTED"}
               </Text>
             </View>
           </View>
@@ -565,9 +511,7 @@ export default function TicketSelectionScreen() {
             <View
               style={[
                 styles.ticketCard,
-                {
-                  borderColor: `${selectedCategory.color}70`,
-                },
+                { borderColor: `${selectedCategory.color}70` },
               ]}
             >
               <LinearGradient
@@ -584,158 +528,107 @@ export default function TicketSelectionScreen() {
                 <View
                   style={[
                     styles.ticketIcon,
-                    {
-                      backgroundColor: `${selectedCategory.color}20`,
-                    },
+                    { backgroundColor: `${selectedCategory.color}20` },
                   ]}
                 >
-                  <Ticket
-                    size={20}
-                    color={selectedCategory.color}
-                  />
+                  <Ticket size={20} color={selectedCategory.color} />
                 </View>
 
                 <View style={styles.availablePill}>
                   <View style={styles.availableDot} />
-
-                  <Text style={styles.availableText}>
-                    Available
-                  </Text>
+                  <Text style={styles.availableText}>Available</Text>
                 </View>
               </View>
 
-              <Text style={styles.ticketName}>
-                {selectedCategory.name} admission
-              </Text>
-
+              <Text style={styles.ticketName}>{selectedCategory.name}</Text>
               <Text style={styles.ticketDesc}>
                 {selectedCategory.description}
               </Text>
 
-              <Text style={styles.availabilityText}>
-                {selectedCategory.availability}
-              </Text>
-
               <View style={styles.ticketFooter}>
                 <View>
-                  <Text style={styles.label}>
-                    Price per ticket
-                  </Text>
-
+                  <Text style={styles.label}>Price per ticket</Text>
                   <Text style={styles.unitPrice}>
                     {formatPrice(unitPrice)}
                   </Text>
                 </View>
 
                 <View style={styles.stepper}>
-                  <StepButton
-                    icon={Minus}
-                    label="Remove one ticket"
-                    onPress={decrease}
-                    disabled={quantity <= 1}
-                  />
-
-                  <Text style={styles.stepValue}>
-                    {quantity}
-                  </Text>
-
-                  <StepButton
-                    icon={Plus}
-                    label="Add one ticket"
+                  <Pressable
                     onPress={increase}
                     disabled={quantity >= MAX_QUANTITY}
-                    primary
-                  />
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.stepBtn,
+                      pressed && quantity < MAX_QUANTITY && styles.pressed,
+                      quantity >= MAX_QUANTITY && styles.disabled,
+                    ]}
+                  >
+                    <Plus size={20} color={COLORS.goldLight} />
+                  </Pressable>
+
+                  <Text style={styles.stepValue}>{quantity}</Text>
+
+                  <Pressable
+                    onPress={decrease}
+                    disabled={quantity <= 1}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.stepBtn,
+                      pressed && quantity > 1 && styles.pressed,
+                      quantity <= 1 && styles.disabled,
+                    ]}
+                  >
+                    <Minus size={20} color={COLORS.goldLight} />
+                  </Pressable>
                 </View>
               </View>
-
-              <Text style={styles.limit}>
-                Up to {MAX_QUANTITY} tickets per order
-              </Text>
             </View>
           ) : (
-            <View style={styles.ticketCard}>
-              <View style={styles.ticketIcon}>
-                <Ticket size={20} color={COLORS.gold} />
-              </View>
-
-              <Text style={styles.ticketName}>
-                No category selected
-              </Text>
-
+            <View style={styles.emptyTicketCard}>
+              <Ticket size={22} color={COLORS.gold} />
+              <Text style={styles.ticketName}>No ticket selected</Text>
               <Text style={styles.ticketDesc}>
-                Tap VIP, Premium, or Regular on the venue map to
-                see ticket prices and availability.
+                Choose an available section above to see its price and select
+                your ticket quantity.
               </Text>
             </View>
           )}
 
-          {/* SECURITY */}
+          {viewSeat && (
+            <Pressable
+              onPress={() => setViewOpen(true)}
+              style={({ pressed }) => [
+                styles.viewBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Eye size={16} color={COLORS.gold} />
+              <Text style={styles.viewBtnText}>
+                View stage from this seat
+              </Text>
+            </Pressable>
+          )}
+
           <View style={styles.notice}>
             <View style={styles.noticeIcon}>
               <ShieldCheck size={18} color={COLORS.gold} />
             </View>
 
             <View style={styles.noticeText}>
-              <Text style={styles.noticeTitle}>
-                Secure booking
-              </Text>
-
+              <Text style={styles.noticeTitle}>Secure booking</Text>
               <Text style={styles.noticeDesc}>
-                Review your selected category and ticket quantity
-                before continuing to checkout.
+                Review your selected ticket category and quantity before
+                continuing to checkout.
               </Text>
             </View>
           </View>
-
-          {/* ORDER SUMMARY */}
-          <View style={styles.summary}>
-            <Text style={styles.summaryTitle}>
-              Order summary
-            </Text>
-
-            {selectedCategory ? (
-              <>
-                <SummaryRow
-                  label={`${selectedCategory.name} admission × ${quantity}`}
-                  value={formatPrice(subtotal)}
-                />
-
-                <SummaryRow
-                  label="Service fee"
-                  value={formatPrice(SERVICE_FEE)}
-                />
-              </>
-            ) : (
-              <Text style={styles.summaryLabel}>
-                Select a ticket category to calculate your payment.
-              </Text>
-            )}
-
-            <View style={styles.summaryDivider} />
-
-            <SummaryRow
-              label="Total"
-              value={
-                selectedCategory ? formatPrice(total) : "-"
-              }
-              total
-            />
-
-            <Text style={styles.demoDisclaimer}>
-              * Regular follows Explore. Premium is 160% and VIP is
-              250% of the Regular price. Availability is sample data.
-            </Text>
-          </View>
         </ScrollView>
 
-        {/* PURCHASE BAR */}
+        {/* Purchase bottom bar */}
         <View style={styles.bottomBar}>
-          <View>
-            <Text style={styles.bottomLabel}>
-              Total payment
-            </Text>
-
+          <View style={styles.bottomPriceWrap}>
+            <Text style={styles.bottomLabel}>TOTAL PAYMENT</Text>
             <Text style={styles.bottomPrice}>
               {selectedCategory ? formatPrice(total) : "-"}
             </Text>
@@ -745,21 +638,58 @@ export default function TicketSelectionScreen() {
             onPress={handleContinue}
             disabled={!selectedCategory}
             accessibilityRole="button"
-            accessibilityState={{
-              disabled: !selectedCategory,
-            }}
+            accessibilityState={{ disabled: !selectedCategory }}
             style={({ pressed }) => [
-              styles.continueBtn,
-              !selectedCategory && styles.disabled,
+              styles.continueButton,
+              !selectedCategory && styles.continueButtonDisabled,
               pressed && selectedCategory && styles.pressed,
             ]}
           >
             <Text style={styles.continueText}>Continue</Text>
-
-            <ArrowRight size={18} color={COLORS.ink} />
+            <ArrowRight size={17} color={COLORS.ink} />
           </Pressable>
         </View>
       </SafeAreaView>
+
+      <Modal
+        visible={viewOpen && !!viewSeat}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setViewOpen(false)}
+      >
+        {viewSeat && (
+          <SafeAreaView style={styles.modalSafe} edges={["top", "bottom"]}>
+            <View style={styles.header}>
+              <Pressable
+                onPress={() => setViewOpen(false)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close stage view"
+                style={styles.iconBtn}
+              >
+                <X size={20} color={COLORS.white} />
+              </Pressable>
+
+              <Text style={styles.headerTitle}>Stage view</Text>
+              <View style={styles.headerSpacer} />
+            </View>
+
+            <Text style={styles.viewInfo}>{viewSeat.label}</Text>
+
+            <View style={styles.viewStage}>
+              <StageView3D
+                layout={layout}
+                seat={viewSeat}
+                venue={venue}
+              />
+            </View>
+
+            <Text style={styles.viewHint}>
+              Swipe the screen to look around from this position.
+            </Text>
+          </SafeAreaView>
+        )}
+      </Modal>
     </>
   );
 }
@@ -771,17 +701,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-
+  modalSafe: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
   pressed: {
     opacity: 0.88,
-    transform: [{ scale: 0.97 }],
+    transform: [{ scale: 0.98 }],
   },
-
   disabled: {
     opacity: 0.35,
   },
-
-  /* Header */
   header: {
     height: 64,
     paddingHorizontal: PAD,
@@ -789,7 +719,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-
   iconBtn: {
     width: 42,
     height: 42,
@@ -800,74 +729,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
   headerTitle: {
     color: COLORS.white,
     fontSize: 16,
     fontWeight: "800",
   },
-
   headerSpacer: {
     width: 42,
   },
-
-  /* Progress indicator */
-  steps: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 24,
-  },
-
-  step: {
-    flex: 1,
-    gap: 9,
-  },
-
-  stepBar: {
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: COLORS.raised,
-  },
-
-  stepBarActive: {
-    backgroundColor: COLORS.gold,
-  },
-
-  stepLabel: {
-    color: COLORS.muted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  stepLabelActive: {
-    color: COLORS.goldLight,
-  },
-
-  stepLabelCompleted: {
-    color: COLORS.sub,
-  },
-
-  /* Page */
   scroll: {
     paddingHorizontal: PAD,
-    paddingTop: 16,
-    paddingBottom: 145,
+    paddingTop: 0,
+    paddingBottom: 150,
   },
-
   pageTitle: {
     color: COLORS.white,
     fontSize: 28,
     fontWeight: "800",
     letterSpacing: -0.8,
   },
-
   pageSubtitle: {
     color: COLORS.muted,
     fontSize: 13,
     marginTop: 6,
   },
-
-  /* Event */
   eventCard: {
     flexDirection: "row",
     gap: 14,
@@ -878,14 +763,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-
   poster: {
     width: 88,
     height: 110,
     borderRadius: 14,
     backgroundColor: COLORS.raised,
   },
-
   posterFallback: {
     alignItems: "center",
     justifyContent: "center",
@@ -893,39 +776,73 @@ const styles = StyleSheet.create({
     borderColor: COLORS.goldLine,
     backgroundColor: COLORS.goldSoft,
   },
-
   eventInfo: {
     flex: 1,
     justifyContent: "center",
     gap: 6,
   },
-
   artist: {
     color: COLORS.goldLight,
     fontSize: 12,
     fontWeight: "700",
   },
-
   eventTitle: {
     color: COLORS.white,
     fontSize: 15,
     fontWeight: "800",
     lineHeight: 20,
   },
-
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-
   metaText: {
     color: COLORS.sub,
     fontSize: 12,
     flex: 1,
   },
-
-  /* Section */
+  venueInfoCard: {
+    padding: 16,
+    marginTop: 18,
+    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.goldLine,
+  },
+  venueInfoTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  venueIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: COLORS.goldSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  venueInfoText: {
+    flex: 1,
+  },
+  venueInfoLabel: {
+    color: COLORS.gold,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  venueInfoName: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "800",
+    marginTop: 4,
+  },
+  venueInfoDescription: {
+    color: COLORS.muted,
+    fontSize: 11,
+    marginTop: 12,
+  },
   sectionHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -933,20 +850,17 @@ const styles = StyleSheet.create({
     marginTop: 30,
     marginBottom: 14,
   },
-
   sectionTitle: {
     color: COLORS.white,
     fontSize: 18,
     fontWeight: "800",
     letterSpacing: -0.3,
   },
-
   sectionSubtitle: {
     color: COLORS.muted,
     fontSize: 11,
     marginTop: 5,
   },
-
   livePill: {
     height: 27,
     paddingHorizontal: 10,
@@ -956,218 +870,83 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-
   liveText: {
     color: COLORS.green,
     fontSize: 11,
     fontWeight: "700",
   },
-
-  /* Venue map */
+  availableDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.green,
+  },
   venueCard: {
-    overflow: "hidden",
-    padding: 16,
-    borderRadius: 24,
+    padding: 12,
+    borderRadius: 22,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    alignItems: "center",
-  },
-
-  stage: {
-    width: "72%",
-    height: 76,
-    borderRadius: 18,
-    backgroundColor: "#302817",
-    borderWidth: 1,
-    borderColor: COLORS.goldLine,
-    alignItems: "center",
-    justifyContent: "center",
     overflow: "hidden",
   },
-
-  stageLight: {
-    position: "absolute",
-    top: -32,
-    width: "85%",
-    height: 65,
-    borderRadius: 50,
-    backgroundColor: "rgba(245,215,122,0.13)",
-  },
-
-  stageLabel: {
-    color: COLORS.goldLight,
-    fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 3,
-  },
-
-  stageSub: {
-    color: COLORS.sub,
-    fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    marginTop: 4,
-  },
-
-  venueDivider: {
-    width: "100%",
+  categoryCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginVertical: 17,
-  },
-
-  venueDividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-
-  venueDividerText: {
-    color: COLORS.muted,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-  },
-
-  venueZone: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
+    gap: 12,
+    padding: 14,
+    marginBottom: 9,
     borderRadius: 16,
-    minHeight: 78,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-
-  venueZone_vip: {
-    width: "76%",
+  categoryColor: {
+    width: 5,
+    alignSelf: "stretch",
+    borderRadius: 5,
   },
-
-  venueZone_premium: {
-    width: "100%",
-    minHeight: 100,
+  categoryInfo: {
+    flex: 1,
   },
-
-  venueZone_regular: {
-    width: "100%",
-    minHeight: 82,
+  categoryName: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: "800",
   },
-
-  venueZoneSelected: {
-    borderWidth: 2,
-  },
-
-  zoneIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginBottom: 7,
-  },
-
-  zoneName: {
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-  },
-
-  zoneHint: {
-    color: COLORS.sub,
+  categoryDescription: {
+    color: COLORS.muted,
     fontSize: 10,
     marginTop: 4,
   },
-
-  premiumRow: {
-    width: "100%",
-    marginVertical: 12,
-    alignItems: "center",
-  },
-
-  mapAisle: {
-    height: 25,
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 10,
-  },
-
-  mapAisleLine: {
-    flex: 1,
-    height: 1,
-    borderStyle: "dashed",
-    borderWidth: 0.5,
-    borderColor: COLORS.muted,
-  },
-
-  mapAisleText: {
-    color: COLORS.muted,
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-  },
-
-  premiumDecoration: {
-    display: "none",
-  },
-
-  premiumDecorationLine: {
-    display: "none",
-  },
-
-  premiumDecorationText: {
-    display: "none",
-  },
-
-  venueFooter: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 16,
-  },
-
-  venueFooterText: {
-    color: COLORS.muted,
+  categoryAvailability: {
+    color: COLORS.green,
     fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.5,
-  },
-
-  venueFooterLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-
-  /* Legend */
-  legend: {
-    flexDirection: "row",
-    justifyContent: "center",
-    flexWrap: "wrap",
-    gap: 20,
-    marginTop: 16,
-  },
-
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-
-  legendText: {
-    color: COLORS.sub,
-    fontSize: 11,
     fontWeight: "700",
+    marginTop: 6,
   },
-
+  categoryPriceWrap: {
+    alignItems: "flex-end",
+    gap: 9,
+  },
+  categoryPrice: {
+    color: COLORS.goldLight,
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  radio: {
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: COLORS.muted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioInner: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
   demoPill: {
     height: 25,
     paddingHorizontal: 9,
@@ -1175,15 +954,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.goldSoft,
     justifyContent: "center",
   },
-
   demoText: {
     color: COLORS.gold,
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.7,
   },
-
-  /* Ticket category */
   ticketCard: {
     overflow: "hidden",
     padding: 18,
@@ -1192,13 +968,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-
+  emptyTicketCard: {
+    padding: 20,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
   ticketHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-
   ticketIcon: {
     width: 44,
     height: 44,
@@ -1207,7 +988,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: COLORS.goldSoft,
   },
-
   availablePill: {
     flexDirection: "row",
     alignItems: "center",
@@ -1217,41 +997,23 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "rgba(72,213,151,0.1)",
   },
-
-  availableDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.green,
-  },
-
   availableText: {
     color: COLORS.green,
     fontSize: 12,
     fontWeight: "700",
   },
-
   ticketName: {
     color: COLORS.white,
     fontSize: 18,
     fontWeight: "800",
     marginTop: 16,
   },
-
   ticketDesc: {
     color: COLORS.muted,
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 5,
     lineHeight: 19,
   },
-
-  availabilityText: {
-    color: COLORS.green,
-    fontSize: 11,
-    fontWeight: "600",
-    marginTop: 9,
-  },
-
   ticketFooter: {
     flexDirection: "row",
     alignItems: "center",
@@ -1261,58 +1023,74 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-
   label: {
     color: COLORS.muted,
     fontSize: 12,
   },
-
   unitPrice: {
     color: COLORS.goldLight,
     fontSize: 20,
     fontWeight: "900",
     marginTop: 4,
   },
-
   stepper: {
-    flexDirection: "row",
+    flexDirection: "column",
     alignItems: "center",
-    gap: 8,
-    padding: 4,
-    borderRadius: 16,
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    justifyContent: "center",
+    gap: 1,
+    padding: 0,
+    backgroundColor: "transparent",
+    borderWidth: 0,
   },
-
   stepBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.06)",
+    width: 30,
+    height: 25,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
-
-  stepBtnPrimary: {
-    backgroundColor: COLORS.gold,
-  },
-
   stepValue: {
     color: COLORS.white,
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: "900",
-    minWidth: 30,
+    minWidth: 24,
     textAlign: "center",
   },
-
-  limit: {
-    color: COLORS.muted,
-    fontSize: 12,
-    marginTop: 14,
+  viewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 48,
+    marginTop: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.goldLine,
+    backgroundColor: COLORS.goldSoft,
   },
-
-  /* Notice */
+  viewBtnText: {
+    color: COLORS.goldLight,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  viewInfo: {
+    color: COLORS.goldLight,
+    fontSize: 14,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 8,
+  },
+  viewStage: {
+    flex: 1,
+    marginTop: 12,
+    overflow: "hidden",
+  },
+  viewHint: {
+    color: COLORS.muted,
+    fontSize: 11,
+    textAlign: "center",
+    padding: 14,
+  },
   notice: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1324,7 +1102,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(212,175,55,0.15)",
   },
-
   noticeIcon: {
     width: 34,
     height: 34,
@@ -1333,17 +1110,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
   noticeText: {
     flex: 1,
   },
-
   noticeTitle: {
     color: COLORS.white,
     fontSize: 13,
     fontWeight: "800",
   },
-
   noticeDesc: {
     color: COLORS.sub,
     fontSize: 12,
@@ -1351,109 +1125,55 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  /* Summary */
-  summary: {
-    padding: 18,
-    marginTop: 22,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: 14,
-  },
-
-  summaryTitle: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-
-  summaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-
-  summaryLabel: {
-    color: COLORS.sub,
-    fontSize: 13,
-    flex: 1,
-  },
-
-  summaryValue: {
-    color: COLORS.white,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  summaryDivider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-
-  totalLabel: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: "800",
-    flex: 1,
-  },
-
-  totalValue: {
-    color: COLORS.goldLight,
-    fontSize: 18,
-    fontWeight: "900",
-  },
-
-  demoDisclaimer: {
-    color: COLORS.muted,
-    fontSize: 10,
-    lineHeight: 15,
-  },
-
-  /* Purchase bar */
+  /* Purchase bottom bar */
   bottomBar: {
     position: "absolute",
-    bottom: 0,
     left: 0,
     right: 0,
+    bottom: 0,
+    zIndex: 20,
+    elevation: 20,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: PAD,
     paddingTop: 14,
     paddingBottom: 28,
-    backgroundColor: "rgba(12,12,17,0.98)",
+    backgroundColor: COLORS.background,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
-
+  bottomPriceWrap: {
+    flex: 1,
+  },
   bottomLabel: {
     color: COLORS.muted,
-    fontSize: 12,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
-
   bottomPrice: {
     color: COLORS.goldLight,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "900",
-    marginTop: 2,
+    marginTop: 4,
   },
-
-  continueBtn: {
-    height: 52,
-    paddingHorizontal: 22,
-    borderRadius: 16,
+  continueButton: {
+    height: 44,
+    paddingHorizontal: 20,
+    borderRadius: 14,
     backgroundColor: COLORS.gold,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-
+  continueButtonDisabled: {
+    opacity: 0.45,
+  },
   continueText: {
     color: COLORS.ink,
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "900",
   },
 });

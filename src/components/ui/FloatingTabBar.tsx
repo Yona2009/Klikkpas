@@ -9,10 +9,17 @@ import {
   View,
 } from "react-native";
 import type { ComponentRef, RefObject } from "react";
-import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Compass, Home, Ticket, User } from "lucide-react-native";
+import {
+  Compass,
+  Home,
+  Ticket,
+  User,
+  LayoutDashboard,
+  ScanLine,
+  History as HistoryIcon,
+} from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 
 type TabRoute = {
@@ -49,10 +56,16 @@ const T = {
 };
 
 const ICONS: Record<string, LucideIcon> = {
+  // Customer
   index: Home,
   explore: Compass,
   tickets: Ticket,
   profile: User,
+
+  // Staff
+  dashboard: LayoutDashboard,
+  scanner: ScanLine,
+  "scan-history": HistoryIcon,
 };
 
 function TabItem({
@@ -97,8 +110,8 @@ function TabItem({
     >
       <Animated.View style={{ transform: [{ scale: pop }] }}>
         <Icon
-          size={20}
-          strokeWidth={focused ? 2.3 : 1.8}
+          size={18}
+          strokeWidth={focused ? 2.2 : 1.7}
           color={focused ? T.goldLight : T.secondary}
         />
       </Animated.View>
@@ -182,26 +195,33 @@ export function FloatingTabBar({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.wrap, { paddingBottom: insets.bottom + 10 }]}
+      style={[
+        styles.wrap,
+        {
+          paddingBottom: insets.bottom + 10,
+        },
+      ]}
     >
       <View style={styles.shadowHost}>
         <View
           style={styles.bar}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         >
-          {/* Native background blur */}
+          {/* Background */}
           <View
-  pointerEvents="none"
-  style={[
-    StyleSheet.absoluteFill,
-    { backgroundColor: "rgba(8,8,14,0.94)" },
-  ]}
-/>
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: "rgba(8,8,14,0.94)",
+              },
+            ]}
+          />
 
-          {/* Lapisan gelap transparan */}
+          {/* Dark glass tint */}
           <View pointerEvents="none" style={styles.tint} />
 
-          {/* Gradasi kaca */}
+          {/* Glass gradient */}
           <LinearGradient
             pointerEvents="none"
             colors={[
@@ -215,12 +235,14 @@ export function FloatingTabBar({
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Kilau yang melintas */}
+          {/* Moving sheen */}
           <Animated.View
             pointerEvents="none"
             style={[
               styles.sheen,
-              { transform: [{ translateX: sheenX }] },
+              {
+                transform: [{ translateX: sheenX }],
+              },
             ]}
           >
             <LinearGradient
@@ -235,7 +257,7 @@ export function FloatingTabBar({
             />
           </Animated.View>
 
-          {/* Pill tab aktif */}
+          {/* Active tab indicator */}
           {slot > 0 && (
             <Animated.View
               pointerEvents="none"
@@ -244,7 +266,9 @@ export function FloatingTabBar({
                 {
                   width: Math.max(0, slot - 6),
                   transform: [
-                    { translateX: pillX },
+                    {
+                      translateX: pillX,
+                    },
                     {
                       scaleX: wobble.interpolate({
                         inputRange: [-1, 0, 1],
@@ -283,10 +307,12 @@ export function FloatingTabBar({
           )}
 
           {/* Tab navigation */}
-          {state.routes.map((route, i) => {
-            const focused = state.index === i;
+          {state.routes.map((route, index) => {
+            const focused = state.index === index;
+
             const label =
               descriptors[route.key]?.options.title ?? route.name;
+
             const Icon = ICONS[route.name] ?? Home;
 
             return (
@@ -310,7 +336,7 @@ export function FloatingTabBar({
             );
           })}
 
-          {/* Rim atas */}
+          {/* Top rim */}
           <LinearGradient
             pointerEvents="none"
             colors={[
@@ -323,7 +349,7 @@ export function FloatingTabBar({
             style={styles.topRim}
           />
 
-          {/* Rim bawah emas */}
+          {/* Gold bottom rim */}
           <LinearGradient
             pointerEvents="none"
             colors={[
@@ -336,7 +362,7 @@ export function FloatingTabBar({
             style={styles.bottomRim}
           />
 
-          {/* Outline kaca */}
+          {/* Glass outline */}
           <View pointerEvents="none" style={styles.outline} />
         </View>
       </View>
@@ -357,7 +383,10 @@ const styles = StyleSheet.create({
     shadowColor: "#000",
     shadowOpacity: 0.5,
     shadowRadius: 24,
-    shadowOffset: { width: 0, height: 14 },
+    shadowOffset: {
+      width: 0,
+      height: 14,
+    },
     elevation: 16,
   },
 
@@ -414,7 +443,7 @@ const styles = StyleSheet.create({
 
   label: {
     color: T.secondary,
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "600",
   },
 

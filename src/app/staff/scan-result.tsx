@@ -1,6 +1,6 @@
 
-import { useState } from "react";
-import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,6 +12,8 @@ import {
   XCircle,
 } from "lucide-react-native";
 import {
+  ActivityIndicator,
+  Alert,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -21,33 +23,47 @@ import {
   View,
 } from "react-native";
 import { COLORS } from "../../constants";
+import {
+  checkInTicket,
+  findTicketByCode,
+  recordScanHistory,
+  type StoredTicket,
+} from "../../utils/ticketStorage";
 
-type ResultStatus = "valid" | "invalid" | "used";
-
-const resultOptions: {
-  value: ResultStatus;
-  label: string;
-}[] = [
-  { value: "valid", label: "Valid" },
-  { value: "invalid", label: "Invalid" },
-  { value: "used", label: "Already Used" },
-];
+type ResultStatus =
+  | "loading"
+  | "valid"
+  | "invalid"
+  | "used"
+  | "checked_in";
 
 const resultContent = {
+  loading: {
+    title: "Checking Ticket",
+    subtitle: "Please wait while we verify this ticket.",
+    description: "Retrieving ticket information.",
+    color: COLORS.primary,
+    background: "rgba(214,180,106,0.1)",
+    icon: Clock3,
+    status: "VERIFYING",
+    action: "Please Wait",
+  },
   valid: {
     title: "Ticket Valid",
     subtitle: "This ticket is eligible for entry.",
-    description: "The ticket information is displayed as a preview. No actual ticket has been verified.",
+    description:
+      "The ticket has been found and has not been checked in. Confirm check-in to allow entry.",
     color: COLORS.success,
     background: "rgba(34,197,94,0.1)",
     icon: CheckCircle2,
     status: "VALID TICKET",
-    action: "Continue to Next Scan",
+    action: "Confirm Check-in",
   },
   invalid: {
     title: "Invalid Ticket",
-    subtitle: "This ticket could not be verified.",
-    description: "The ticket may be unrecognized or its information may not match the event.",
+    subtitle: "This ticket could not be found.",
+    description:
+      "The entered code does not match any ticket stored in KlikkPas.",
     color: COLORS.danger,
     background: "rgba(239,68,68,0.1)",
     icon: XCircle,
@@ -56,25 +72,201 @@ const resultContent = {
   },
   used: {
     title: "Ticket Already Used",
-    subtitle: "This ticket has a previous check-in record.",
-    description: "A ticket that has already been redeemed must not be accepted again.",
+    subtitle: "This ticket has already been checked in.",
+    description:
+      "This ticket has an existing check-in record and cannot be used again.",
     color: COLORS.warning,
     background: "rgba(245,158,11,0.1)",
     icon: ShieldAlert,
     status: "ALREADY USED",
-    action: "Back to Scanner",
+    action: "Scan Another Ticket",
+  },
+  checked_in: {
+    title: "Check-in Successful",
+    subtitle: "The attendee has been successfully checked in.",
+    description:
+      "This ticket has been marked as used. It cannot be checked in again.",
+    color: COLORS.success,
+    background: "rgba(34,197,94,0.1)",
+    icon: CheckCircle2,
+    status: "CHECK-IN COMPLETED",
+    action: "Scan Another Ticket",
   },
 };
 
 export default function StaffScanResultScreen() {
   const router = useRouter();
-  const [status, setStatus] = useState<ResultStatus>("valid");
+  const params = useLocalSearchParams<{ code?: string }>();
+
+  const code = Array.isArray(params.code)
+    ? params.code[0] || ""
+    : params.code || "";
+
+  const [status, setStatus] = useState<ResultStatus>("loading");
+  const [ticket, setTicket] = useState<StoredTicket | null>(null);
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const saveScanRecord = async (
+      scanStatus: "Valid" | "Invalid" | "Already Used",
+      scannedTicket?: StoredTicket
+    ) => {
+      try {
+        await recordScanHistory({
+          code: code.trim(),
+          status: scanStatus,
+          event: scannedTicket?.title || "Unknown Event",
+          category:
+            scannedTicket?.ticketCategory ||
+            scannedTicket?.category ||
+            "-",
+          gate: "-",
+        });
+      } catch (error) {
+        console.error("Failed to save scan history:", error);
+      }
+    };
+
+    const validateTicket = async () => {
+      setStatus("loading");
+      setTicket(null);
+
+      if (!code.trim()) {
+        if (isActive) {
+          setStatus("invalid");
+        }
+        return;
+      }
+
+      try {
+        const result = await findTicketByCode(code);
+
+        if (!isActive) return;
+
+        if (result.status === "not_found") {
+          setStatus("invalid");
+          await saveScanRecord("Invalid");
+          return;
+        }
+
+        setTicket(result.ticket);
+
+        if (result.status === "already_checked_in") {
+          setStatus("used");
+          await saveScanRecord("Already Used", result.ticket);
+        } else {
+          setStatus("valid");
+          await saveScanRecord("Valid", result.ticket);
+        }
+      } catch (error) {
+        console.error("Ticket validation failed:", error);
+
+        if (isActive) {
+          setStatus("invalid");
+        }
+      }
+    };
+
+    validateTicket();
+
+    return () => {
+      isActive = false;
+    };
+  }, [code]);
+
+  const handleCheckIn = async () => {
+    if (!ticket || status !== "valid" || isCheckingIn) {
+      return;
+    }
+
+    setIsCheckingIn(true);
+
+    try {
+      const result = await checkInTicket(ticket.id, "Staff");
+
+      if (result.status === "success") {
+        setTicket(result.ticket);
+        setStatus("checked_in");
+        return;
+      }
+
+      if (result.status === "already_checked_in") {
+        setTicket(result.ticket);
+        setStatus("used");
+
+        try {
+          await recordScanHistory({
+            code: ticket.id,
+            status: "Already Used",
+            event: ticket.title,
+            category:
+              ticket.ticketCategory || ticket.category || "-",
+            gate: "-",
+          });
+        } catch (error) {
+          console.error("Failed to save scan history:", error);
+        }
+
+        Alert.alert(
+          "Already Checked In",
+          "This ticket has already been used."
+        );
+        return;
+      }
+
+      setStatus("invalid");
+
+      try {
+        await recordScanHistory({
+          code: ticket.id,
+          status: "Invalid",
+          event: ticket.title,
+          category:
+            ticket.ticketCategory || ticket.category || "-",
+          gate: "-",
+        });
+      } catch (error) {
+        console.error("Failed to save scan history:", error);
+      }
+
+      Alert.alert(
+        "Ticket Not Found",
+        "This ticket could not be found in local storage."
+      );
+    } catch (error) {
+      console.error("Check-in failed:", error);
+
+      Alert.alert(
+        "Check-in Failed",
+        "Unable to update the ticket. Please try again."
+      );
+    } finally {
+      setIsCheckingIn(false);
+    }
+  };
 
   const result = resultContent[status];
   const ResultIcon = result.icon;
 
   const handleNext = () => {
     router.replace("/staff/scanner");
+  };
+
+  const formatDate = (date?: string) => {
+    if (!date) return "-";
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return date;
+    }
+
+    return parsedDate.toLocaleString("id-ID", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
   };
 
   return (
@@ -95,7 +287,9 @@ export default function StaffScanResultScreen() {
 
           <View style={styles.headerText}>
             <Text style={styles.headerTitle}>Scan Result</Text>
-            <Text style={styles.headerSubtitle}>TICKET VERIFICATION</Text>
+            <Text style={styles.headerSubtitle}>
+              TICKET VERIFICATION
+            </Text>
           </View>
 
           <View style={styles.headerIcon}>
@@ -104,34 +298,10 @@ export default function StaffScanResultScreen() {
         </View>
 
         <View style={styles.previewNotice}>
-          <Clock3 size={16} color={COLORS.primary} />
+          <ShieldCheck size={16} color={COLORS.primary} />
           <Text style={styles.previewNoticeText}>
-            UI PREVIEW · Select a status to preview its appearance.
+            LOCAL VALIDATION · Using stored KlikkPas ticket data.
           </Text>
-        </View>
-
-        <Text style={styles.selectorTitle}>Preview Result Status</Text>
-
-        <View style={styles.selector}>
-          {resultOptions.map((option) => (
-            <Pressable
-              key={option.value}
-              onPress={() => setStatus(option.value)}
-              style={[
-                styles.selectorOption,
-                status === option.value && styles.selectorOptionActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.selectorText,
-                  status === option.value && styles.selectorTextActive,
-                ]}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          ))}
         </View>
 
         <View style={styles.resultContainer}>
@@ -141,7 +311,14 @@ export default function StaffScanResultScreen() {
               { backgroundColor: result.background },
             ]}
           >
-            <ResultIcon size={48} color={result.color} />
+            {status === "loading" ? (
+              <ActivityIndicator
+                size="large"
+                color={COLORS.primary}
+              />
+            ) : (
+              <ResultIcon size={48} color={result.color} />
+            )}
           </View>
 
           <View
@@ -156,81 +333,195 @@ export default function StaffScanResultScreen() {
                 { backgroundColor: result.color },
               ]}
             />
+
             <Text style={[styles.statusText, { color: result.color }]}>
               {result.status}
             </Text>
           </View>
 
           <Text style={styles.resultTitle}>{result.title}</Text>
-          <Text style={styles.resultSubtitle}>{result.subtitle}</Text>
+
+          <Text style={styles.resultSubtitle}>
+            {result.subtitle}
+          </Text>
 
           <Text style={styles.resultDescription}>
             {result.description}
           </Text>
         </View>
 
-        <View style={styles.ticketCard}>
-          <View style={styles.ticketHeader}>
-            <View style={styles.ticketIcon}>
-              <Ticket size={19} color={COLORS.primary} />
+        {ticket && (
+          <View style={styles.ticketCard}>
+            <View style={styles.ticketHeader}>
+              <View style={styles.ticketIcon}>
+                <Ticket size={19} color={COLORS.primary} />
+              </View>
+
+              <View style={styles.ticketHeaderText}>
+                <Text style={styles.ticketHeading}>
+                  Ticket Information
+                </Text>
+
+                <Text style={styles.ticketCaption}>
+                  CUSTOMER TICKET DATA
+                </Text>
+              </View>
             </View>
-            <View style={styles.ticketHeaderText}>
-              <Text style={styles.ticketHeading}>Ticket Information</Text>
-              <Text style={styles.ticketCaption}>SAMPLE DATA</Text>
+
+            <View style={styles.ticketDivider} />
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Ticket ID</Text>
+              <Text style={styles.detailValue}>{ticket.id}</Text>
             </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Event</Text>
+              <Text style={styles.detailValue}>{ticket.title}</Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Artist</Text>
+              <Text style={styles.detailValue}>{ticket.artist}</Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Ticket Category</Text>
+              <Text style={styles.detailValue}>
+                {ticket.ticketCategory || ticket.category || "Regular"}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Event Date</Text>
+              <Text style={styles.detailValue}>{ticket.date || "-"}</Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Location</Text>
+              <Text style={styles.detailValue}>
+                {ticket.location || "-"}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Purchase Date</Text>
+              <Text style={styles.detailValue}>
+                {formatDate(ticket.purchasedAt)}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Check-in Status</Text>
+              <Text
+                style={[
+                  styles.detailValue,
+                  {
+                    color:
+                      status === "valid"
+                        ? COLORS.success
+                        : status === "checked_in"
+                          ? COLORS.success
+                          : COLORS.warning,
+                  },
+                ]}
+              >
+                {status === "valid"
+                  ? "Not Checked In"
+                  : status === "checked_in"
+                    ? "Checked In"
+                    : "Already Checked In"}
+              </Text>
+            </View>
+
+            {ticket.checkedInAt && (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Checked In At</Text>
+                <Text style={styles.detailValue}>
+                  {formatDate(ticket.checkedInAt)}
+                </Text>
+              </View>
+            )}
+
+            {ticket.checkedInBy && (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Checked In By</Text>
+                <Text style={styles.detailValue}>
+                  {ticket.checkedInBy}
+                </Text>
+              </View>
+            )}
           </View>
+        )}
 
-          <View style={styles.ticketDivider} />
-
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Ticket Code</Text>
-            <Text style={styles.detailValue}>KLP-DEMO-0001</Text>
-          </View>
-
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Event</Text>
-            <Text style={styles.detailValue}>Concert Experience</Text>
-          </View>
-
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Ticket Category</Text>
-            <Text style={styles.detailValue}>VIP</Text>
-          </View>
-
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Gate</Text>
-            <Text style={styles.detailValue}>Gate A</Text>
-          </View>
-
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Check-in Status</Text>
-            <Text style={[styles.detailValue, { color: result.color }]}>
-              {status === "valid"
-                ? "Preview: Valid"
-                : status === "invalid"
-                  ? "Preview: Invalid"
-                  : "Preview: Used"}
+        {status === "invalid" && (
+          <View style={styles.securityNote}>
+            <ShieldAlert size={18} color={COLORS.danger} />
+            <Text style={styles.securityText}>
+              No matching ticket was found. Do not allow entry using
+              this code.
             </Text>
           </View>
-        </View>
+        )}
 
-        <View style={styles.securityNote}>
-          <ShieldCheck size={18} color={COLORS.primary} />
-          <Text style={styles.securityText}>
-            Final ticket validation and duplicate check-in prevention
-            must be handled by the server.
-          </Text>
-        </View>
+        {(status === "used" || status === "checked_in") && (
+          <View style={styles.securityNote}>
+            <ShieldAlert size={18} color={COLORS.warning} />
+            <Text style={styles.securityText}>
+              This ticket already has a check-in record. Duplicate
+              entry is not permitted.
+            </Text>
+          </View>
+        )}
 
-        <Pressable
-          style={styles.primaryButton}
-          onPress={handleNext}
-        >
-          <RotateCcw size={18} color={COLORS.background} />
-          <Text style={styles.primaryButtonText}>
-            {result.action}
-          </Text>
-        </Pressable>
+        {status === "valid" && (
+          <View style={styles.securityNote}>
+            <ShieldCheck size={18} color={COLORS.primary} />
+            <Text style={styles.securityText}>
+              Verify the ticket information before confirming
+              attendee check-in.
+            </Text>
+          </View>
+        )}
+
+        {status === "loading" ? (
+          <View style={styles.loadingButton}>
+            <ActivityIndicator
+              size="small"
+              color={COLORS.primary}
+            />
+            <Text style={styles.loadingButtonText}>
+              Validating Ticket...
+            </Text>
+          </View>
+        ) : (
+          <Pressable
+            style={[
+              styles.primaryButton,
+              status === "valid" && styles.checkInButton,
+              isCheckingIn && styles.buttonDisabled,
+            ]}
+            onPress={status === "valid" ? handleCheckIn : handleNext}
+            disabled={isCheckingIn}
+          >
+            {isCheckingIn ? (
+              <ActivityIndicator
+                size="small"
+                color={COLORS.background}
+              />
+            ) : status === "valid" ? (
+              <CheckCircle2 size={18} color={COLORS.background} />
+            ) : (
+              <RotateCcw size={18} color={COLORS.background} />
+            )}
+
+            <Text style={styles.primaryButtonText}>
+              {isCheckingIn
+                ? "Processing Check-in..."
+                : result.action}
+            </Text>
+          </Pressable>
+        )}
 
         <Pressable
           style={styles.secondaryButton}
@@ -242,7 +533,7 @@ export default function StaffScanResultScreen() {
         </Pressable>
 
         <Text style={styles.footer}>
-          KLIKKPAS STAFF PORTAL · PREVIEW
+          KLIKKPAS STAFF PORTAL · LOCAL VALIDATION
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -316,41 +607,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "700",
     flex: 1,
-  },
-  selectorTitle: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 10,
-  },
-  selector: {
-    flexDirection: "row",
-    gap: 7,
-    marginBottom: 24,
-  },
-  selectorOption: {
-    flex: 1,
-    minHeight: 42,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 5,
-  },
-  selectorOptionActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: "rgba(214,180,106,0.1)",
-  },
-  selectorText: {
-    color: COLORS.textMuted,
-    fontSize: 9,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  selectorTextActive: {
-    color: COLORS.primaryLight,
   },
   resultContainer: {
     alignItems: "center",
@@ -491,10 +747,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
   },
+  checkInButton: {
+    backgroundColor: COLORS.success,
+  },
+  buttonDisabled: {
+    opacity: 0.65,
+  },
   primaryButtonText: {
     color: COLORS.background,
     fontSize: 12,
     fontWeight: "800",
+  },
+  loadingButton: {
+    height: 52,
+    borderRadius: 15,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  loadingButtonText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: "700",
   },
   secondaryButton: {
     height: 48,

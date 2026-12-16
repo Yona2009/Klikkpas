@@ -1,46 +1,54 @@
 
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
   Easing,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import {
+  CalendarDays,
   Check,
   CreditCard,
   LockKeyhole,
+  MapPin,
   ShieldCheck,
 } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 const COLORS = {
-  background: "#08080B",
-  surface: "#121218",
-  raised: "#1B1B23",
-  gold: "#D4AF37",
-  goldLight: "#F5D77A",
-  goldSoft: "rgba(212,175,55,0.12)",
-  goldLine: "rgba(212,175,55,0.3)",
-  white: "#FFFFFF",
-  sub: "#B9B9C2",
-  muted: "#8E8E99",
-  border: "rgba(255,255,255,0.08)",
+  background: "#050507",
+  surface: "#101013",
+  raised: "#18181E",
+  gold: "#D6B46A",
+  goldLight: "#F2D99A",
+  goldDark: "#B89143",
+  goldSoft: "rgba(214,180,106,0.12)",
+  goldLine: "rgba(214,180,106,0.2)",
+  white: "#F5F1E8",
+  sub: "#96939A",
+  muted: "#66636B",
+  border: "rgba(255,255,255,0.075)",
   ink: "#15110A",
 };
 
 const REDIRECT_DELAY = 2800;
+
 const STAGES = [
   "Verifying your order",
   "Confirming payment",
   "Issuing your tickets",
 ];
+
 const STAGE_INTERVAL = REDIRECT_DELAY / STAGES.length;
 
 const toAmount = (value?: string) => {
@@ -51,10 +59,82 @@ const toAmount = (value?: string) => {
 const formatPrice = (value: number) =>
   `Rp${Math.max(0, value).toLocaleString("id-ID")}`;
 
+function Reveal({
+  children,
+  delay = 0,
+  style,
+}: {
+  children: ReactNode;
+  delay?: number;
+  style?: object;
+}) {
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 550,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [delay, progress]);
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [12, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function GlassCard({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: object;
+}) {
+  return (
+    <View style={[styles.glassCard, style]}>
+      <BlurView intensity={20} tint="dark" style={styles.glassBlur}>
+        <LinearGradient
+          colors={[
+            "rgba(255,255,255,0.055)",
+            "rgba(255,255,255,0.015)",
+          ]}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.glassContent}>{children}</View>
+      </BlurView>
+    </View>
+  );
+}
+
 export default function PaymentProcessingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const trackWidth = Math.round(width * 0.66);
+
+  const trackWidth = Math.min(Math.round(width * 0.72), 300);
 
   const params = useLocalSearchParams<{
     id?: string;
@@ -63,6 +143,10 @@ export default function PaymentProcessingScreen() {
     category?: string;
     ticketCategory?: string;
     date?: string;
+    dateStart?: string;
+    dateEnd?: string;
+    venueId?: string;
+    venueName?: string;
     location?: string;
     price?: string;
     poster?: string;
@@ -72,6 +156,7 @@ export default function PaymentProcessingScreen() {
     serviceFee?: string;
     total?: string;
     paymentMethod?: string;
+    paymentMethodId?: string;
   }>();
 
   const [stage, setStage] = useState(0);
@@ -79,9 +164,20 @@ export default function PaymentProcessingScreen() {
 
   const total = toAmount(params.total);
   const quantity = Math.max(1, toAmount(params.quantity) || 1);
+
   const ticketCategory = params.ticketCategory || "Regular";
 
-  /* Redirect to success once the simulated processing finishes */
+  const eventDate =
+    params.date ||
+    (params.dateStart && params.dateEnd
+      ? `${params.dateStart} – ${params.dateEnd}`
+      : "Date to be announced");
+
+  const venueName =
+    params.venueName ||
+    params.location ||
+    "Venue to be announced";
+
   useEffect(() => {
     const timer = setTimeout(() => {
       router.replace({
@@ -92,16 +188,26 @@ export default function PaymentProcessingScreen() {
           artist: params.artist || "",
           category: params.category || "",
           ticketCategory,
-          date: params.date || "",
+
+          date: eventDate,
+          dateStart: params.dateStart || "",
+          dateEnd: params.dateEnd || "",
+
+          venueId: params.venueId || "",
+          venueName: params.venueName || "",
           location: params.location || "",
+
           price: params.price || "0",
           poster: params.poster || "",
           tag: params.tag || "",
+
           quantity: String(quantity),
           subtotal: params.subtotal || "0",
           serviceFee: params.serviceFee || "0",
           total: String(total),
+
           paymentMethod: params.paymentMethod || "Payment method",
+          paymentMethodId: params.paymentMethodId || "",
         },
       });
     }, REDIRECT_DELAY);
@@ -114,6 +220,10 @@ export default function PaymentProcessingScreen() {
     params.artist,
     params.category,
     params.date,
+    params.dateStart,
+    params.dateEnd,
+    params.venueId,
+    params.venueName,
     params.location,
     params.price,
     params.poster,
@@ -121,12 +231,13 @@ export default function PaymentProcessingScreen() {
     params.subtotal,
     params.serviceFee,
     params.paymentMethod,
+    params.paymentMethodId,
     ticketCategory,
+    eventDate,
     quantity,
     total,
   ]);
 
-  /* Progress bar and stage list follow the same timeline */
   useEffect(() => {
     const stageTimers = [1, 2].map((step) =>
       setTimeout(() => setStage(step), STAGE_INTERVAL * step)
@@ -138,145 +249,208 @@ export default function PaymentProcessingScreen() {
       easing: Easing.linear,
       useNativeDriver: true,
     });
+
     animation.start();
 
     return () => {
-      stageTimers.forEach((timer) => clearTimeout(timer));
+      stageTimers.forEach(clearTimeout);
       animation.stop();
     };
   }, [progress]);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <View style={styles.safe}>
       <StatusBar style="light" />
 
-      <View style={styles.container}>
-        {/* BRAND */}
-        <View style={styles.brand}>
-          <LinearGradient
-            colors={[COLORS.goldLight, COLORS.gold]}
-            style={styles.brandIcon}
-          >
-            <CreditCard size={18} color={COLORS.ink} />
-          </LinearGradient>
-          <Text style={styles.brandName}>KLIKKPAS</Text>
-        </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top, 12),
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        <Reveal delay={50} style={styles.header}>
+          <View style={styles.headerIcon}>
+            <CreditCard size={19} color={COLORS.goldLight} />
+          </View>
 
-        {/* MAIN */}
+          <View style={styles.headerText}>
+            <Text style={styles.headerEyebrow}>KLIKKPAS CHECKOUT</Text>
+            <Text style={styles.headerTitle}>Payment processing</Text>
+          </View>
+        </Reveal>
+
         <View style={styles.main}>
-          <View style={styles.ring}>
-            <View style={styles.ringMiddle}>
-              <LinearGradient
-                colors={["#282316", "#17140D"]}
-                style={styles.ringInner}
-              >
-                <ActivityIndicator size="large" color={COLORS.goldLight} />
-              </LinearGradient>
-            </View>
-          </View>
-
-          <Text style={styles.title}>Processing payment</Text>
-          <Text style={styles.description}>
-            Please wait while we prepare your order. Keep this page open.
-          </Text>
-
-          <View style={[styles.progressTrack, { width: trackWidth }]}>
-            <Animated.View
-              style={[
-                styles.progressFill,
-                {
-                  width: trackWidth,
-                  transform: [
-                    {
-                      translateX: progress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-trackWidth, 0],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            >
-              <LinearGradient
-                colors={[COLORS.gold, COLORS.goldLight]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          </View>
-
-          <View style={styles.stages}>
-            {STAGES.map((label, index) => {
-              const done = index < stage;
-              const active = index === stage;
-
-              return (
-                <View key={label} style={styles.stageRow}>
-                  <View
-                    style={[
-                      styles.stageDot,
-                      active && styles.stageDotActive,
-                      done && styles.stageDotDone,
-                    ]}
-                  >
-                    {done && (
-                      <Check size={11} color={COLORS.ink} strokeWidth={3} />
-                    )}
-                    {active && <View style={styles.stageDotCore} />}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.stageText,
-                      done && styles.stageTextDone,
-                      active && styles.stageTextActive,
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* SUMMARY */}
-        <View style={styles.bottom}>
-          <View style={styles.summary}>
-            <View style={styles.summaryHead}>
-              <Text style={styles.summaryTitle}>Payment summary</Text>
-
-              <View style={styles.pill}>
-                <View style={styles.pillDot} />
-                <Text style={styles.pillText}>Processing</Text>
+          <Reveal delay={120} style={styles.hero}>
+            <View style={styles.outerRing}>
+              <View style={styles.middleRing}>
+                <LinearGradient
+                  colors={["#292316", "#15130F"]}
+                  style={styles.innerCircle}
+                >
+                  <ActivityIndicator
+                    size="large"
+                    color={COLORS.goldLight}
+                  />
+                </LinearGradient>
               </View>
             </View>
 
-            <Text style={styles.eventTitle} numberOfLines={1}>
-              {params.title || "Concert ticket"}
+            <Text style={styles.title}>Processing your payment</Text>
+
+            <Text style={styles.description}>
+              Please wait while we verify your order and prepare your
+              tickets. Keep this page open.
             </Text>
-            <Text style={styles.artist} numberOfLines={1}>
-              {params.artist || "Event"}
-            </Text>
+
+            <View style={[styles.progressTrack, { width: trackWidth }]}>
+              <Animated.View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: trackWidth,
+                    transform: [
+                      {
+                        translateX: progress.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [-trackWidth, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={[COLORS.goldDark, COLORS.goldLight]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
+            </View>
+          </Reveal>
+
+          <Reveal delay={220} style={styles.stagesWrapper}>
+            <GlassCard style={styles.stagesCard}>
+              {STAGES.map((label, index) => {
+                const done = index < stage;
+                const active = index === stage;
+
+                return (
+                  <View key={label} style={styles.stageRow}>
+                    <View
+                      style={[
+                        styles.stageIcon,
+                        active && styles.stageIconActive,
+                        done && styles.stageIconDone,
+                      ]}
+                    >
+                      {done ? (
+                        <Check
+                          size={12}
+                          color={COLORS.ink}
+                          strokeWidth={3}
+                        />
+                      ) : active ? (
+                        <View style={styles.stageDotCore} />
+                      ) : null}
+                    </View>
+
+                    <Text
+                      style={[
+                        styles.stageText,
+                        done && styles.stageTextDone,
+                        active && styles.stageTextActive,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+
+                    {active && (
+                      <View style={styles.activeIndicator}>
+                        <ActivityIndicator
+                          size="small"
+                          color={COLORS.gold}
+                        />
+                      </View>
+                    )}
+
+                    {done && (
+                      <Text style={styles.completedText}>Completed</Text>
+                    )}
+                  </View>
+                );
+              })}
+            </GlassCard>
+          </Reveal>
+        </View>
+
+        <Reveal delay={300} style={styles.bottom}>
+          <GlassCard style={styles.summaryCard}>
+            <View style={styles.summaryHeader}>
+              <View>
+                <Text style={styles.summaryEyebrow}>ORDER DETAILS</Text>
+                <Text style={styles.summaryTitle}>Payment summary</Text>
+              </View>
+
+              <View style={styles.statusIndicator}>
+                <View style={styles.statusDot} />
+                <Text style={styles.statusText}>Processing</Text>
+              </View>
+            </View>
+
+            <View style={styles.eventBlock}>
+              <Text style={styles.eventTitle} numberOfLines={1}>
+                {params.title || "Concert ticket"}
+              </Text>
+
+              <Text style={styles.artist} numberOfLines={1}>
+                {params.artist || "Event"}
+              </Text>
+            </View>
 
             <View style={styles.divider} />
 
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Ticket category</Text>
+            <View style={styles.detailRow}>
+              <View style={styles.detailLabel}>
+                <CalendarDays size={14} color={COLORS.muted} />
+                <Text style={styles.rowLabel}>Event date</Text>
+              </View>
+
+              <Text style={styles.rowValue} numberOfLines={2}>
+                {eventDate}
+              </Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <View style={styles.detailLabel}>
+                <MapPin size={14} color={COLORS.muted} />
+                <Text style={styles.rowLabel}>Venue</Text>
+              </View>
+
               <Text style={styles.rowValue} numberOfLines={1}>
-                {ticketCategory}
+                {venueName}
               </Text>
             </View>
 
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Tickets</Text>
+            <View style={styles.detailRow}>
+              <Text style={styles.rowLabel}>Ticket category</Text>
+              <Text style={styles.rowValue}>{ticketCategory}</Text>
+            </View>
+
+            <View style={styles.detailRow}>
+              <Text style={styles.rowLabel}>Quantity</Text>
               <Text style={styles.rowValue}>
-                {`${quantity} ${quantity > 1 ? "tickets" : "ticket"}`}
+                {quantity} {quantity > 1 ? "tickets" : "ticket"}
               </Text>
             </View>
 
-            <View style={styles.row}>
+            <View style={styles.detailRow}>
               <Text style={styles.rowLabel}>Payment method</Text>
               <Text style={styles.rowValue} numberOfLines={1}>
                 {params.paymentMethod || "Selected method"}
@@ -285,161 +459,197 @@ export default function PaymentProcessingScreen() {
 
             <View style={styles.divider} />
 
-            <View style={styles.row}>
+            <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Total payment</Text>
-              <Text style={styles.totalValue}>{formatPrice(total)}</Text>
+              <Text style={styles.totalValue}>
+                {formatPrice(total)}
+              </Text>
             </View>
-          </View>
+          </GlassCard>
 
-          <View style={styles.noteRow}>
+          <View style={styles.securityNote}>
             <ShieldCheck size={16} color={COLORS.gold} />
-            <Text style={styles.noteText}>
+            <Text style={styles.securityText}>
               Your order is being processed securely.
             </Text>
           </View>
 
-          <View style={styles.demoRow}>
+          <View style={styles.demoNote}>
             <LockKeyhole size={12} color={COLORS.muted} />
             <Text style={styles.demoText}>
               Frontend payment simulation · No real transaction
             </Text>
           </View>
-        </View>
-      </View>
-    </SafeAreaView>
+        </Reveal>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  container: {
+  safe: {
     flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     paddingHorizontal: 22,
-    paddingBottom: 16,
-    justifyContent: "space-between",
+    gap: 18,
   },
 
-  /* Brand */
-  brand: {
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    paddingTop: 14,
+    gap: 12,
   },
-  brandIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandName: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 2.5,
-  },
-
-  /* Main */
-  main: {
-    alignItems: "center",
-    paddingVertical: 12,
-  },
-  ring: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    borderWidth: 1,
-    borderColor: "rgba(212,175,55,0.14)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ringMiddle: {
-    width: 126,
-    height: 126,
-    borderRadius: 63,
+  headerIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 14,
+    backgroundColor: COLORS.goldSoft,
     borderWidth: 1,
     borderColor: COLORS.goldLine,
     alignItems: "center",
     justifyContent: "center",
   },
-  ringInner: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+  headerText: {
+    flex: 1,
+  },
+  headerEyebrow: {
+    color: COLORS.gold,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.8,
+  },
+  headerTitle: {
+    color: COLORS.white,
+    fontSize: 17,
+    fontWeight: "800",
+    marginTop: 3,
+  },
+
+  main: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  hero: {
+    alignItems: "center",
+    width: "100%",
+  },
+  outerRing: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
     borderWidth: 1,
-    borderColor: "rgba(245,215,122,0.22)",
+    borderColor: "rgba(214,180,106,0.13)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  middleRing: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 1,
+    borderColor: COLORS.goldLine,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  innerCircle: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    borderWidth: 1,
+    borderColor: "rgba(242,217,154,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
     color: COLORS.white,
-    fontSize: 24,
-    fontWeight: "800",
-    letterSpacing: -0.6,
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.7,
     textAlign: "center",
-    marginTop: 30,
+    marginTop: 20,
   },
   description: {
-    color: COLORS.muted,
-    fontSize: 13,
-    lineHeight: 20,
+    color: COLORS.sub,
+    fontSize: 12,
+    lineHeight: 18,
     textAlign: "center",
-    marginTop: 10,
-    paddingHorizontal: 12,
+    marginTop: 7,
+    maxWidth: 310,
   },
   progressTrack: {
     height: 4,
-    borderRadius: 2,
+    borderRadius: 4,
     backgroundColor: COLORS.raised,
     overflow: "hidden",
-    marginTop: 26,
+    marginTop: 20,
   },
   progressFill: {
     position: "absolute",
     left: 0,
     top: 0,
     bottom: 0,
+    borderRadius: 4,
+    overflow: "hidden",
   },
 
-  /* Stages */
-  stages: {
-    alignSelf: "stretch",
-    maxWidth: 280,
-    gap: 14,
-    marginTop: 26,
+  stagesWrapper: {
+    width: "100%",
+    marginTop: 18,
+  },
+  glassCard: {
+    borderRadius: 21,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: "rgba(255,255,255,0.025)",
+  },
+  glassBlur: {
+    flex: 1,
+  },
+  glassContent: {
+    padding: 15,
+  },
+  stagesCard: {
+    width: "100%",
   },
   stageRow: {
+    minHeight: 34,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  stageDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+  stageIcon: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
     borderWidth: 1.5,
-    borderColor: "#4A4A55",
+    borderColor: "#45434B",
     alignItems: "center",
     justifyContent: "center",
   },
-  stageDotActive: {
+  stageIconActive: {
     borderColor: COLORS.gold,
   },
-  stageDotDone: {
+  stageIconDone: {
     backgroundColor: COLORS.gold,
     borderColor: COLORS.gold,
   },
   stageDotCore: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
     backgroundColor: COLORS.goldLight,
   },
   stageText: {
+    flex: 1,
     color: COLORS.muted,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600",
   },
   stageTextDone: {
@@ -447,49 +657,64 @@ const styles = StyleSheet.create({
   },
   stageTextActive: {
     color: COLORS.white,
+    fontWeight: "800",
+  },
+  activeIndicator: {
+    marginLeft: "auto",
+  },
+  completedText: {
+    color: COLORS.gold,
+    fontSize: 10,
+    fontWeight: "700",
   },
 
-  /* Summary */
   bottom: {
-    gap: 14,
+    gap: 10,
   },
-  summary: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 18,
+  summaryCard: {
+    width: "100%",
   },
-  summaryHead: {
+  summaryHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
+  },
+  summaryEyebrow: {
+    color: COLORS.gold,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.5,
   },
   summaryTitle: {
     color: COLORS.white,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "800",
+    marginTop: 4,
   },
-  pill: {
+  statusIndicator: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    height: 26,
+    gap: 7,
     paddingHorizontal: 10,
-    borderRadius: 9,
+    paddingVertical: 7,
+    borderRadius: 10,
     backgroundColor: COLORS.goldSoft,
+    borderWidth: 1,
+    borderColor: COLORS.goldLine,
   },
-  pillDot: {
+  statusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: COLORS.goldLight,
   },
-  pillText: {
+  statusText: {
     color: COLORS.goldLight,
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "700",
+  },
+  eventBlock: {
+    marginTop: 14,
   },
   eventTitle: {
     color: COLORS.white,
@@ -497,36 +722,46 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   artist: {
-    color: COLORS.muted,
+    color: COLORS.sub,
     fontSize: 12,
-    marginTop: 3,
+    marginTop: 4,
   },
   divider: {
     height: 1,
     backgroundColor: COLORS.border,
-    marginVertical: 14,
+    marginVertical: 10,
   },
-  row: {
+  detailRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    marginBottom: 10,
+    gap: 10,
+    marginBottom: 8,
+  },
+  detailLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
   },
   rowLabel: {
     color: COLORS.muted,
-    fontSize: 13,
+    fontSize: 11,
   },
   rowValue: {
     color: COLORS.white,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "700",
-    flexShrink: 1,
     textAlign: "right",
+    flexShrink: 1,
+  },
+  totalRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   totalLabel: {
     color: COLORS.white,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
   },
   totalValue: {
@@ -535,18 +770,17 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
 
-  /* Notes */
-  noteRow: {
+  securityNote: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-  noteText: {
+  securityText: {
     color: COLORS.sub,
-    fontSize: 12,
+    fontSize: 11,
   },
-  demoRow: {
+  demoNote: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -554,6 +788,6 @@ const styles = StyleSheet.create({
   },
   demoText: {
     color: COLORS.muted,
-    fontSize: 11,
+    fontSize: 10,
   },
 });

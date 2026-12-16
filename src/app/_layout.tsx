@@ -1,5 +1,9 @@
 
+import * as SystemUI from "expo-system-ui";
 import { Stack } from "expo-router";
+
+// Set native root background before rendering the navigator.
+void SystemUI.setBackgroundColorAsync("#080808");
 
 export default function RootLayout() {
   return (

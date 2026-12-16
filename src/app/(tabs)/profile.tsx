@@ -1,17 +1,21 @@
 
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import {
   Alert,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   Switch,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   UserRound,
   Ticket,
@@ -23,12 +27,26 @@ import {
   Info,
   ChevronRight,
   LogOut,
-  Mail,
   Pencil,
   Settings,
   Sparkles,
 } from "lucide-react-native";
-import { COLORS } from "../../constants";
+
+const T = {
+  background: "#050507",
+  surface: "#101013",
+  raised: "#18181E",
+  gold: "#D6B46A",
+  goldLight: "#F2D99A",
+  goldDark: "#B89143",
+  text: "#F5F1E8",
+  textSecondary: "#96939A",
+  textMuted: "#66636B",
+  border: "rgba(255,255,255,0.075)",
+  borderGold: "rgba(214,180,106,0.2)",
+  success: "#55C995",
+  danger: "#EF6464",
+};
 
 type IconProps = {
   size?: number;
@@ -44,12 +62,43 @@ type MenuItemProps = {
   danger?: boolean;
 };
 
+function GlassCard({
+  children,
+  style,
+  contentStyle,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.glassCard, style]}>
+      <BlurView
+        intensity={18}
+        tint="dark"
+        style={StyleSheet.absoluteFill}
+      />
+
+      <LinearGradient
+        colors={[
+          "rgba(255,255,255,0.045)",
+          "rgba(255,255,255,0.012)",
+        ]}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <View style={[styles.glassContent, contentStyle]}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 function MenuItem({
   icon: Icon,
   title,
   subtitle,
   onPress,
-  danger = false,
 }: MenuItemProps) {
   return (
     <Pressable
@@ -59,24 +108,18 @@ function MenuItem({
       ]}
       onPress={onPress}
     >
-      <View style={[styles.menuIcon, danger && styles.dangerIcon]}>
-        <Icon
-          size={19}
-          color={danger ? COLORS.danger : COLORS.primary}
-          strokeWidth={1.8}
-        />
+      <View style={styles.menuIcon}>
+        <Icon size={19} color={T.gold} strokeWidth={1.8} />
       </View>
 
       <View style={styles.menuText}>
-        <Text style={[styles.menuTitle, danger && styles.dangerText]}>
-          {title}
-        </Text>
+        <Text style={styles.menuTitle}>{title}</Text>
         <Text style={styles.menuSubtitle}>{subtitle}</Text>
       </View>
 
       <ChevronRight
         size={18}
-        color={COLORS.textMuted}
+        color={T.textMuted}
         strokeWidth={1.8}
       />
     </Pressable>
@@ -85,6 +128,7 @@ function MenuItem({
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [notifications, setNotifications] = useState(true);
 
   const showComingSoon = (feature: string) => {
@@ -95,12 +139,18 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content"/>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top, 12),
+            paddingBottom: Math.max(insets.bottom, 18) + 90,
+          },
+        ]}
       >
         {/* Header */}
         <View style={styles.header}>
@@ -110,26 +160,29 @@ export default function ProfileScreen() {
           </View>
 
           <Pressable
-            style={styles.settingsButton}
+            style={({ pressed }) => [
+              styles.settingsButton,
+              pressed && styles.buttonPressed,
+            ]}
             onPress={() => showComingSoon("Settings")}
           >
-            <Settings size={20} color={COLORS.primary} />
+            <Settings size={20} color={T.gold} strokeWidth={1.8} />
           </Pressable>
         </View>
 
         {/* Profile Card */}
-        <View style={styles.profileCard}>
+        <GlassCard style={styles.profileCard}>
           <View style={styles.profileTop}>
             <View style={styles.avatarWrapper}>
               <View style={styles.avatar}>
-                <UserRound size={34} color={COLORS.primary} />
+                <UserRound size={34} color={T.gold} strokeWidth={1.6} />
               </View>
               <View style={styles.onlineIndicator} />
             </View>
 
             <View style={styles.profileInfo}>
               <View style={styles.guestBadge}>
-                <Sparkles size={11} color={COLORS.primary} />
+                <Sparkles size={11} color={T.gold} />
                 <Text style={styles.guestBadgeText}>GUEST ACCOUNT</Text>
               </View>
 
@@ -138,10 +191,13 @@ export default function ProfileScreen() {
             </View>
 
             <Pressable
-              style={styles.editButton}
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.buttonPressed,
+              ]}
               onPress={() => showComingSoon("Edit Profile")}
             >
-              <Pencil size={16} color={COLORS.primary} />
+              <Pencil size={16} color={T.gold} strokeWidth={1.8} />
             </Pressable>
           </View>
 
@@ -149,23 +205,34 @@ export default function ProfileScreen() {
 
           <View style={styles.profileFooter}>
             <View style={styles.accountStatus}>
-              <ShieldCheck size={15} color={COLORS.success} />
+              <ShieldCheck size={15} color={T.success} />
               <Text style={styles.statusText}>Guest Mode</Text>
             </View>
 
             <Text style={styles.memberText}>KLIKKPAS MEMBER</Text>
           </View>
-        </View>
+        </GlassCard>
 
         {/* Quick Access */}
         <Text style={styles.sectionTitle}>QUICK ACCESS</Text>
 
         <Pressable
-          style={styles.ticketBanner}
+          style={({ pressed }) => [
+            styles.ticketBanner,
+            pressed && styles.buttonPressed,
+          ]}
           onPress={() => router.push("/(tabs)/tickets")}
         >
+          <LinearGradient
+            colors={[
+              "rgba(214,180,106,0.13)",
+              "rgba(214,180,106,0.035)",
+            ]}
+            style={StyleSheet.absoluteFill}
+          />
+
           <View style={styles.ticketBannerIcon}>
-            <Ticket size={24} color={COLORS.primary} />
+            <Ticket size={23} color={T.gold} strokeWidth={1.8} />
           </View>
 
           <View style={styles.ticketBannerText}>
@@ -175,13 +242,16 @@ export default function ProfileScreen() {
             </Text>
           </View>
 
-          <ChevronRight size={20} color={COLORS.primary} />
+          <ChevronRight size={20} color={T.gold} />
         </Pressable>
 
         {/* Account */}
         <Text style={styles.sectionTitle}>ACCOUNT</Text>
 
-        <View style={styles.menuCard}>
+        <GlassCard
+          style={styles.menuCard}
+          contentStyle={styles.menuContent}
+        >
           <MenuItem
             icon={UserRound}
             title="Personal Information"
@@ -202,7 +272,7 @@ export default function ProfileScreen() {
 
           <View style={styles.notificationRow}>
             <View style={styles.menuIcon}>
-              <Bell size={19} color={COLORS.primary} />
+              <Bell size={19} color={T.gold} strokeWidth={1.8} />
             </View>
 
             <View style={styles.menuText}>
@@ -216,18 +286,21 @@ export default function ProfileScreen() {
               value={notifications}
               onValueChange={setNotifications}
               trackColor={{
-                false: COLORS.surfaceElevated,
-                true: COLORS.primaryDark,
+                false: T.raised,
+                true: T.goldDark,
               }}
-              thumbColor={notifications ? COLORS.primaryLight : "#A1A1AA"}
+              thumbColor={notifications ? T.goldLight : "#A1A1AA"}
             />
           </View>
-        </View>
+        </GlassCard>
 
         {/* Support */}
         <Text style={styles.sectionTitle}>SUPPORT & INFORMATION</Text>
 
-        <View style={styles.menuCard}>
+        <GlassCard
+          style={styles.menuCard}
+          contentStyle={styles.menuContent}
+        >
           <MenuItem
             icon={CircleHelp}
             title="Help Center"
@@ -252,11 +325,14 @@ export default function ProfileScreen() {
             subtitle="Application information"
             onPress={() => showComingSoon("About KlikkPas")}
           />
-        </View>
+        </GlassCard>
 
         {/* Sign Out */}
         <Pressable
-          style={styles.signOutButton}
+          style={({ pressed }) => [
+            styles.signOutButton,
+            pressed && styles.buttonPressed,
+          ]}
           onPress={() =>
             Alert.alert(
               "Guest Account",
@@ -264,80 +340,100 @@ export default function ProfileScreen() {
             )
           }
         >
-          <LogOut size={18} color={COLORS.danger} />
+          <LogOut size={18} color={T.danger} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
 
+        {/* Footer */}
         <View style={styles.footer}>
           <Text style={styles.footerBrand}>KLIKKPAS</Text>
-          <Text style={styles.footerVersion}>Concert Experience Platform</Text>
+          <Text style={styles.footerVersion}>
+            Concert Experience Platform
+          </Text>
           <Text style={styles.footerCopyright}>Version 1.0.0</Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: T.background,
   },
   scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 22,
-    paddingTop: 28,
-    paddingBottom: 125,
   },
+
+  // Header
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 25,
+    marginBottom: 22,
   },
   eyebrow: {
-    color: COLORS.primary,
+    color: T.gold,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.8,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   title: {
-    color: COLORS.text,
-    fontSize: 28,
+    color: T.text,
+    fontSize: 27,
     fontWeight: "800",
   },
   settingsButton: {
     width: 43,
     height: 43,
     borderRadius: 15,
-    backgroundColor: COLORS.surface,
+    backgroundColor: T.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: T.border,
     alignItems: "center",
     justifyContent: "center",
   },
-  profileCard: {
-    backgroundColor: COLORS.surface,
+  buttonPressed: {
+    opacity: 0.65,
+  },
+
+  // Glass Card
+  glassCard: {
+    position: "relative",
+    width: "100%",
+    backgroundColor: T.surface,
     borderWidth: 1,
-    borderColor: COLORS.borderGold,
-    borderRadius: 23,
-    padding: 20,
-    marginBottom: 30,
+    borderColor: T.border,
+    borderRadius: 21,
+    overflow: "hidden",
+  },
+  glassContent: {
+    width: "100%",
+  },
+
+  // Profile
+  profileCard: {
+    borderColor: T.borderGold,
+    marginBottom: 27,
   },
   profileTop: {
     flexDirection: "row",
     alignItems: "center",
+    padding: 18,
   },
   avatarWrapper: {
     position: "relative",
   },
   avatar: {
-    width: 68,
-    height: 68,
-    borderRadius: 23,
-    backgroundColor: "rgba(214,180,106,0.12)",
+    width: 65,
+    height: 65,
+    borderRadius: 22,
+    backgroundColor: "rgba(214,180,106,0.1)",
     borderWidth: 1,
-    borderColor: COLORS.borderGold,
+    borderColor: T.borderGold,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -348,54 +444,58 @@ const styles = StyleSheet.create({
     width: 15,
     height: 15,
     borderRadius: 8,
-    backgroundColor: COLORS.success,
+    backgroundColor: T.success,
     borderWidth: 3,
-    borderColor: COLORS.surface,
+    borderColor: T.surface,
   },
   profileInfo: {
     flex: 1,
-    marginLeft: 15,
+    marginLeft: 14,
   },
   guestBadge: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     gap: 5,
-    marginBottom: 7,
+    marginBottom: 6,
   },
   guestBadgeText: {
-    color: COLORS.primary,
+    color: T.gold,
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 1,
   },
   name: {
-    color: COLORS.text,
-    fontSize: 19,
+    color: T.text,
+    fontSize: 18,
     fontWeight: "800",
   },
   email: {
-    color: COLORS.textSecondary,
+    color: T.textSecondary,
     fontSize: 11,
-    marginTop: 5,
+    marginTop: 4,
   },
   editButton: {
     width: 35,
     height: 35,
     borderRadius: 12,
-    backgroundColor: COLORS.surfaceSecondary,
+    backgroundColor: T.raised,
+    borderWidth: 1,
+    borderColor: T.border,
     alignItems: "center",
     justifyContent: "center",
   },
   profileDivider: {
     height: 1,
-    backgroundColor: COLORS.border,
-    marginVertical: 18,
+    backgroundColor: T.border,
+    marginHorizontal: 18,
   },
   profileFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 14,
   },
   accountStatus: {
     flexDirection: "row",
@@ -403,39 +503,47 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   statusText: {
-    color: COLORS.success,
+    color: T.success,
     fontSize: 11,
     fontWeight: "700",
   },
   memberText: {
-    color: COLORS.textMuted,
+    color: T.textMuted,
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 1,
   },
+
+  // Section
   sectionTitle: {
-    color: COLORS.textSecondary,
+    color: T.textSecondary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.5,
-    marginBottom: 13,
-    marginTop: 3,
+    marginBottom: 11,
+    marginTop: 2,
   },
+
+  // Ticket Banner
   ticketBanner: {
+    position: "relative",
+    overflow: "hidden",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(214,180,106,0.08)",
+    backgroundColor: T.surface,
     borderWidth: 1,
-    borderColor: COLORS.borderGold,
+    borderColor: T.borderGold,
     borderRadius: 18,
-    padding: 16,
-    marginBottom: 29,
+    padding: 15,
+    marginBottom: 25,
   },
   ticketBannerIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    backgroundColor: "rgba(214,180,106,0.12)",
+    width: 45,
+    height: 45,
+    borderRadius: 14,
+    backgroundColor: "rgba(214,180,106,0.1)",
+    borderWidth: 1,
+    borderColor: T.borderGold,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -444,25 +552,26 @@ const styles = StyleSheet.create({
     marginLeft: 13,
   },
   ticketBannerTitle: {
-    color: COLORS.text,
+    color: T.text,
     fontSize: 14,
     fontWeight: "800",
   },
   ticketBannerSubtitle: {
-    color: COLORS.textSecondary,
+    color: T.textSecondary,
     fontSize: 10,
     marginTop: 5,
   },
+
+  // Menu
   menuCard: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 19,
+    marginBottom: 25,
+  },
+  menuContent: {
     paddingHorizontal: 14,
-    marginBottom: 29,
   },
   menuItem: {
-    minHeight: 76,
+    width: "100%",
+    minHeight: 70,
     flexDirection: "row",
     alignItems: "center",
   },
@@ -470,8 +579,8 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   menuIcon: {
-    width: 40,
-    height: 40,
+    width: 39,
+    height: 39,
     borderRadius: 13,
     backgroundColor: "rgba(214,180,106,0.09)",
     alignItems: "center",
@@ -479,68 +588,68 @@ const styles = StyleSheet.create({
   },
   menuText: {
     flex: 1,
-    marginLeft: 13,
+    minWidth: 0,
+    marginLeft: 12,
   },
   menuTitle: {
-    color: COLORS.text,
+    color: T.text,
     fontSize: 12,
     fontWeight: "700",
   },
   menuSubtitle: {
-    color: COLORS.textMuted,
+    color: T.textMuted,
     fontSize: 10,
     marginTop: 5,
   },
   menuDivider: {
     height: 1,
-    backgroundColor: COLORS.border,
-    marginLeft: 52,
+    backgroundColor: T.border,
+    marginLeft: 51,
   },
   notificationRow: {
-    minHeight: 76,
+    width: "100%",
+    minHeight: 70,
     flexDirection: "row",
     alignItems: "center",
   },
-  dangerIcon: {
-    backgroundColor: "rgba(239,68,68,0.09)",
-  },
-  dangerText: {
-    color: COLORS.danger,
-  },
+
+  // Sign Out
   signOutButton: {
-    minHeight: 53,
+    minHeight: 51,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    backgroundColor: "rgba(239,68,68,0.06)",
+    backgroundColor: "rgba(239,100,100,0.055)",
     borderWidth: 1,
-    borderColor: "rgba(239,68,68,0.2)",
+    borderColor: "rgba(239,100,100,0.2)",
     borderRadius: 16,
-    marginTop: 0,
   },
   signOutText: {
-    color: COLORS.danger,
+    color: T.danger,
     fontSize: 12,
     fontWeight: "800",
   },
+
+  // Footer
   footer: {
     alignItems: "center",
-    marginTop: 30,
+    marginTop: 27,
+    marginBottom: 8,
   },
   footerBrand: {
-    color: COLORS.primary,
+    color: T.gold,
     fontSize: 12,
     fontWeight: "900",
     letterSpacing: 3,
   },
   footerVersion: {
-    color: COLORS.textMuted,
+    color: T.textMuted,
     fontSize: 10,
     marginTop: 6,
   },
   footerCopyright: {
-    color: COLORS.textMuted,
+    color: T.textMuted,
     fontSize: 9,
     marginTop: 5,
   },

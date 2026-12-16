@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -20,7 +21,6 @@ import {
   CalendarDays,
   Check,
   Clock3,
-  Flame,
   MapPin,
   Music2,
   Share2,
@@ -59,17 +59,6 @@ const formatPrice = (value: string) => {
 
 /* ---------- Small components ---------- */
 
-function TagPill({ label }: { label: string }) {
-  const hot = label === "HOT";
-
-  return (
-    <View style={[styles.tag, hot && styles.tagHot]}>
-      {hot && <Flame size={12} color={COLORS.coral} />}
-      <Text style={[styles.tagText, hot && styles.tagTextHot]}>{label}</Text>
-    </View>
-  );
-}
-
 function CircleButton({
   icon,
   label,
@@ -85,14 +74,23 @@ function CircleButton({
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.circleBtn,
+        pressed && styles.pressed,
+      ]}
     >
       {icon}
     </Pressable>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -136,7 +134,10 @@ function FactRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Open ${value} in Maps`}
-      style={({ pressed }) => [styles.factRow, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.factRow,
+        pressed && styles.pressed,
+      ]}
     >
       {content}
     </Pressable>
@@ -154,6 +155,9 @@ export default function ConcertDetailScreen() {
     artist: string;
     category: string;
     date: string;
+    dateStart: string;
+    dateEnd: string;
+    venueId: string;
     location: string;
     price: string;
     poster: string;
@@ -163,9 +167,20 @@ export default function ConcertDetailScreen() {
   const title = params.title || "Untitled event";
   const artist = params.artist || "Unknown artist";
   const category = params.category || "Concert";
-  const date = params.date || "Date to be announced";
+
+  const date =
+    params.date ||
+    (params.dateStart && params.dateEnd
+      ? `${params.dateStart} – ${params.dateEnd}`
+      : "Date to be announced");
+
+  const dateStart = params.dateStart || "";
+  const dateEnd = params.dateEnd || "";
+  const venueId = params.venueId || "";
+
   const location = params.location || "Location to be announced";
   const hasLocation = Boolean(params.location);
+
   const price = params.price || "0";
   const poster = params.poster || "";
   const tag = params.tag || "";
@@ -181,6 +196,9 @@ export default function ConcertDetailScreen() {
         artist,
         category,
         date,
+        dateStart,
+        dateEnd,
+        venueId,
         location,
         price,
         poster,
@@ -191,15 +209,22 @@ export default function ConcertDetailScreen() {
 
   const handleShare = async () => {
     try {
-      await Share.share({ message: `${title} by ${artist}` });
+      await Share.share({
+        message: `${title} by ${artist}\n${date}\n${location}`,
+      });
     } catch (error) {
       console.log("Failed to share event:", error);
     }
   };
 
   const openMaps = () => {
-    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
-    Linking.openURL(url).catch((error) => console.log("Failed to open Maps:", error));
+    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      location
+    )}`;
+
+    Linking.openURL(url).catch((error) =>
+      console.log("Failed to open Maps:", error)
+    );
   };
 
   return (
@@ -222,7 +247,10 @@ export default function ConcertDetailScreen() {
             ) : (
               <LinearGradient
                 colors={["#2A2317", COLORS.surface]}
-                style={[StyleSheet.absoluteFill, styles.heroFallback]}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.heroFallback,
+                ]}
               >
                 <Music2 size={56} color={COLORS.gold} />
               </LinearGradient>
@@ -242,12 +270,23 @@ export default function ConcertDetailScreen() {
             <View style={styles.topBar}>
               <CircleButton
                 label="Go back"
-                icon={<ArrowLeft size={20} color={COLORS.white} />}
+                icon={
+                  <ArrowLeft
+                    size={20}
+                    color={COLORS.white}
+                  />
+                }
                 onPress={() => router.back()}
               />
+
               <CircleButton
                 label="Share event"
-                icon={<Share2 size={18} color={COLORS.white} />}
+                icon={
+                  <Share2
+                    size={18}
+                    color={COLORS.white}
+                  />
+                }
                 onPress={() => void handleShare()}
               />
             </View>
@@ -262,10 +301,22 @@ export default function ConcertDetailScreen() {
           <View style={styles.content}>
             <Section title="Event details">
               <View style={styles.card}>
-                <FactRow icon={CalendarDays} label="Date" value={date} />
+                <FactRow
+                  icon={CalendarDays}
+                  label="Date"
+                  value={date}
+                />
+
                 <View style={styles.divider} />
-                <FactRow icon={Clock3} label="Time" value="To be announced" />
+
+                <FactRow
+                  icon={Clock3}
+                  label="Time"
+                  value="To be announced"
+                />
+
                 <View style={styles.divider} />
+
                 <FactRow
                   icon={MapPin}
                   label="Location"
@@ -277,8 +328,9 @@ export default function ConcertDetailScreen() {
 
             <Section title="About this event">
               <Text style={styles.description}>
-                Get ready for an unforgettable live music experience. Enjoy an
-                incredible atmosphere, amazing performances, and create memories
+                Get ready for an unforgettable live music
+                experience. Enjoy an incredible atmosphere,
+                amazing performances, and create memories
                 with your favorite music.
               </Text>
             </Section>
@@ -286,38 +338,61 @@ export default function ConcertDetailScreen() {
             <Section title="Tickets">
               <View style={styles.ticketCard}>
                 <View style={styles.ticketIcon}>
-                  <Ticket size={22} color={COLORS.gold} />
+                  <Ticket
+                    size={22}
+                    color={COLORS.gold}
+                  />
                 </View>
 
                 <View style={styles.ticketInfo}>
-                  <Text style={styles.ticketName}>Regular admission</Text>
-                  <Text style={styles.ticketDesc}>Standard event admission</Text>
-                  <Text style={styles.ticketPrice}>{ticketPrice}</Text>
+                  <Text style={styles.ticketName}>
+                    Regular admission
+                  </Text>
+
+                  <Text style={styles.ticketDesc}>
+                    Standard event admission
+                  </Text>
+
+                  <Text style={styles.ticketPrice}>
+                    {ticketPrice}
+                  </Text>
                 </View>
 
                 <View style={styles.checkCircle}>
-                  <Check size={14} color={COLORS.ink} strokeWidth={3} />
+                  <Check
+                    size={14}
+                    color={COLORS.ink}
+                    strokeWidth={3}
+                  />
                 </View>
               </View>
             </Section>
 
             <View style={styles.notice}>
               <View style={styles.noticeIcon}>
-                <ShieldCheck size={18} color={COLORS.gold} />
+                <ShieldCheck
+                  size={18}
+                  color={COLORS.gold}
+                />
               </View>
 
               <View style={styles.noticeText}>
-                <Text style={styles.noticeTitle}>Secure ticketing</Text>
+                <Text style={styles.noticeTitle}>
+                  Secure ticketing
+                </Text>
+
                 <Text style={styles.noticeDesc}>
-                  Your ticket information will be available in My Tickets after
-                  your order has been completed.
+                  Your ticket information will be available
+                  in My Tickets after your order has been
+                  completed.
                 </Text>
               </View>
             </View>
 
             <Text style={styles.disclaimer}>
-              Event information and ticket prices are sample data for development
-              purposes and are not official event details.
+              Event information and ticket prices are sample
+              data for development purposes and are not
+              official event details.
             </Text>
           </View>
         </ScrollView>
@@ -325,17 +400,31 @@ export default function ConcertDetailScreen() {
         {/* PURCHASE BAR */}
         <View style={styles.bottomBar}>
           <View>
-            <Text style={styles.bottomLabel}>Starting from</Text>
-            <Text style={styles.bottomPrice}>{ticketPrice}</Text>
+            <Text style={styles.bottomLabel}>
+              Starting from
+            </Text>
+
+            <Text style={styles.bottomPrice}>
+              {ticketPrice}
+            </Text>
           </View>
 
           <Pressable
             onPress={handleGetTickets}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.buyBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.buyBtn,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.buyText}>Get tickets</Text>
-            <ArrowRight size={18} color={COLORS.ink} />
+            <Text style={styles.buyText}>
+              Get tickets
+            </Text>
+
+            <ArrowRight
+              size={18}
+              color={COLORS.ink}
+            />
           </Pressable>
         </View>
       </SafeAreaView>
@@ -344,20 +433,33 @@ export default function ConcertDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  scroll: { paddingBottom: 130 },
-  pressed: { opacity: 0.88, transform: [{ scale: 0.985 }] },
+  safe: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+
+  scroll: {
+    paddingBottom: 130,
+  },
+
+  pressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.985 }],
+  },
 
   /* Hero */
+
   hero: {
     height: 460,
     overflow: "hidden",
     backgroundColor: COLORS.surface,
   },
+
   heroFallback: {
     alignItems: "center",
     justifyContent: "center",
   },
+
   topBar: {
     position: "absolute",
     top: 35,
@@ -367,6 +469,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+
   circleBtn: {
     width: 42,
     height: 42,
@@ -377,59 +480,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   heroBody: {
     position: "absolute",
     left: PAD,
     right: PAD,
     bottom: 30,
   },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 14,
-  },
-  categoryPill: {
-    height: 26,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    borderRadius: 9,
-    backgroundColor: "rgba(8,8,11,0.6)",
-    borderWidth: 1,
-    borderColor: COLORS.goldLine,
-  },
-  categoryText: {
-    color: COLORS.gold,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    height: 26,
-    paddingHorizontal: 10,
-    borderRadius: 9,
-    backgroundColor: "rgba(8,8,11,0.6)",
-    borderWidth: 1,
-    borderColor: COLORS.goldLine,
-  },
-  tagHot: {
-    borderColor: "rgba(255,107,91,0.45)",
-  },
-  tagText: {
-    color: COLORS.gold,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  tagTextHot: {
-    color: COLORS.coral,
-  },
+
   artist: {
     color: COLORS.goldLight,
     fontSize: 15,
     fontWeight: "700",
   },
+
   title: {
     color: COLORS.white,
     fontSize: 32,
@@ -440,13 +504,16 @@ const styles = StyleSheet.create({
   },
 
   /* Content */
+
   content: {
     paddingHorizontal: PAD,
     marginTop: 4,
   },
+
   section: {
     marginTop: 30,
   },
+
   sectionTitle: {
     color: COLORS.white,
     fontSize: 18,
@@ -454,6 +521,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     marginBottom: 14,
   },
+
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: 20,
@@ -462,12 +530,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 4,
   },
+
   factRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     paddingVertical: 14,
   },
+
   factIcon: {
     width: 40,
     height: 40,
@@ -476,23 +546,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   factText: {
     flex: 1,
   },
+
   factLabel: {
     color: COLORS.muted,
     fontSize: 12,
   },
+
   factValue: {
     color: COLORS.white,
     fontSize: 14,
     fontWeight: "600",
     marginTop: 3,
   },
+
   divider: {
     height: 1,
     backgroundColor: COLORS.border,
   },
+
   description: {
     color: COLORS.sub,
     fontSize: 14,
@@ -500,6 +575,7 @@ const styles = StyleSheet.create({
   },
 
   /* Tickets */
+
   ticketCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -510,6 +586,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.goldLine,
   },
+
   ticketIcon: {
     width: 46,
     height: 46,
@@ -518,25 +595,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   ticketInfo: {
     flex: 1,
   },
+
   ticketName: {
     color: COLORS.white,
     fontSize: 15,
     fontWeight: "800",
   },
+
   ticketDesc: {
     color: COLORS.muted,
     fontSize: 12,
     marginTop: 3,
   },
+
   ticketPrice: {
     color: COLORS.goldLight,
     fontSize: 16,
     fontWeight: "900",
     marginTop: 6,
   },
+
   checkCircle: {
     width: 26,
     height: 26,
@@ -547,6 +629,7 @@ const styles = StyleSheet.create({
   },
 
   /* Notice */
+
   notice: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -558,6 +641,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(212,175,55,0.15)",
   },
+
   noticeIcon: {
     width: 34,
     height: 34,
@@ -566,20 +650,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+
   noticeText: {
     flex: 1,
   },
+
   noticeTitle: {
     color: COLORS.white,
     fontSize: 13,
     fontWeight: "800",
   },
+
   noticeDesc: {
     color: COLORS.sub,
     fontSize: 12,
     lineHeight: 18,
     marginTop: 4,
   },
+
   disclaimer: {
     color: "#66666F",
     fontSize: 11,
@@ -589,6 +677,7 @@ const styles = StyleSheet.create({
   },
 
   /* Purchase bar */
+
   bottomBar: {
     position: "absolute",
     bottom: 0,
@@ -604,16 +693,19 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
+
   bottomLabel: {
     color: COLORS.muted,
     fontSize: 12,
   },
+
   bottomPrice: {
     color: COLORS.goldLight,
     fontSize: 20,
     fontWeight: "900",
     marginTop: 2,
   },
+
   buyBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -624,6 +716,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: COLORS.gold,
   },
+
   buyText: {
     color: COLORS.ink,
     fontSize: 15,

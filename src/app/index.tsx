@@ -1,275 +1,359 @@
 
-import { useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
 import {
-  ArrowRight,
-  Music2,
-  ShieldCheck,
-  Ticket,
-  UserRound,
-} from "lucide-react-native";
-import {
-  SafeAreaView,
-  ScrollView,
+  Animated,
+  Pressable,
   StatusBar,
   StyleSheet,
   Text,
   View,
-  Pressable,
 } from "react-native";
+import { useRouter } from "expo-router";
+import { ArrowRight, Music2, ShieldCheck, UserRound } from "lucide-react-native";
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { COLORS } from "../constants";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const T = {
+  background: "#050507",
+  gold: "#D6B46A",
+  goldLight: "#F2D99A",
+  goldDark: "#B89143",
+  text: "#F5F1E8",
+  secondary: "#96939A",
+  border: "rgba(255,255,255,0.075)",
+  borderGold: "rgba(214,180,106,0.24)",
+};
+
+function Reveal({
+  children,
+  delay = 0,
+  style,
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  style?: object;
+}) {
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 550,
+      delay,
+      useNativeDriver: true,
+    });
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [delay, progress]);
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [14, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function AccountOption({
+  title,
+  description,
+  type,
+  onPress,
+}: {
+  title: string;
+  description: string;
+  type: "customer" | "staff";
+  onPress: () => void;
+}) {
+  const isCustomer = type === "customer";
+  const Icon = isCustomer ? UserRound : ShieldCheck;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.optionPressable,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View
+        style={[
+          styles.optionWrapper,
+          isCustomer && styles.customerBorder,
+        ]}
+      >
+        <BlurView intensity={22} tint="dark" style={styles.optionCard}>
+          <LinearGradient
+            colors={
+              isCustomer
+                ? [
+                    "rgba(214,180,106,0.11)",
+                    "rgba(255,255,255,0.015)",
+                  ]
+                : [
+                    "rgba(255,255,255,0.045)",
+                    "rgba(255,255,255,0.008)",
+                  ]
+            }
+            style={StyleSheet.absoluteFill}
+          />
+
+          <View
+            style={[
+              styles.optionIcon,
+              isCustomer && styles.customerIcon,
+            ]}
+          >
+            <Icon size={21} color={T.gold} strokeWidth={1.9} />
+          </View>
+
+          <View style={styles.optionText}>
+            <Text style={styles.optionTitle}>{title}</Text>
+            <Text style={styles.optionDescription}>
+              {description}
+            </Text>
+          </View>
+
+          <ArrowRight size={19} color={T.gold} strokeWidth={2} />
+        </BlurView>
+      </View>
+    </Pressable>
+  );
+}
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
+      <View style={styles.backgroundGlow} />
+      <View style={styles.backgroundGlowSecondary} />
+
+      <View
+        style={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, 18),
+            paddingBottom: Math.max(insets.bottom, 18),
+          },
+        ]}
       >
-        <View style={styles.topSection}>
-          <View style={styles.logoContainer}>
+        <Reveal>
+          <View style={styles.brandSection}>
             <LinearGradient
-              colors={["#F2D99A", "#B89143"]}
+              colors={[T.goldLight, T.gold, T.goldDark]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={styles.logo}
             >
-              <Music2 size={27} color="#080808" strokeWidth={2.5} />
+              <Music2
+                size={25}
+                color={T.background}
+                strokeWidth={2.4}
+              />
             </LinearGradient>
+
+            <Text style={styles.brand}>KLIKKPAS</Text>
           </View>
+        </Reveal>
 
-          <Text style={styles.brand}>KLIKKPAS</Text>
-          <Text style={styles.tagline}>YOUR GATEWAY TO LIVE EXPERIENCES</Text>
-        </View>
+        <View style={styles.middleSection}>
+          <Reveal delay={100}>
+            <View style={styles.headingSection}>
+              <Text style={styles.heading}>
+                Welcome to{"\n"}
+                <Text style={styles.headingGold}>KlikkPas.</Text>
+              </Text>
 
-        <View style={styles.heroSection}>
-          <View style={styles.ticketIcon}>
-            <Ticket size={34} color={COLORS.primary} />
-          </View>
-
-          <Text style={styles.heading}>
-            Every Moment{"\n"}
-            <Text style={styles.headingGold}>Deserves a Ticket.</Text>
-          </Text>
-
-          <Text style={styles.description}>
-            Discover unforgettable concerts and enjoy every moment with
-            KlikkPas.
-          </Text>
-        </View>
-
-        <View style={styles.selectionSection}>
-          <Text style={styles.sectionTitle}>GET STARTED</Text>
-          <Text style={styles.sectionSubtitle}>
-            Choose how you want to use KlikkPas
-          </Text>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.optionCard,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => router.replace("/(tabs)")}
-          >
-            <View style={styles.optionIcon}>
-              <UserRound size={23} color={COLORS.primary} />
-            </View>
-
-            <View style={styles.optionText}>
-              <Text style={styles.optionTitle}>Continue as Customer</Text>
-              <Text style={styles.optionDescription}>
-                Explore concerts and purchase tickets.
+              <Text style={styles.subtitle}>
+                Choose your account to continue.
               </Text>
             </View>
+          </Reveal>
 
-            <ArrowRight size={20} color={COLORS.primary} />
-          </Pressable>
+          <Reveal delay={180}>
+            <View style={styles.selectionSection}>
+              <AccountOption
+                type="customer"
+                title="Continue as Customer"
+                description="Discover events and manage your tickets."
+                onPress={() => router.push("/auth/customer-login")}
+              />
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.optionCard,
-              styles.staffCard,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => router.push("/staff/login")}
-          >
-            <View style={styles.optionIcon}>
-              <ShieldCheck size={23} color={COLORS.primary} />
+              <AccountOption
+                type="staff"
+                title="Continue as Staff"
+                description="Access event management and ticket scanning."
+                onPress={() => router.push("/staff/login")}
+              />
             </View>
-
-            <View style={styles.optionText}>
-              <Text style={styles.optionTitle}>Continue as Staff</Text>
-              <Text style={styles.optionDescription}>
-                Access staff tools and scan event tickets.
-              </Text>
-            </View>
-
-            <ArrowRight size={20} color={COLORS.primary} />
-          </Pressable>
+          </Reveal>
         </View>
 
-        <View style={styles.footer}>
-          <View style={styles.footerLine} />
-          <Text style={styles.footerText}>
-            EXPERIENCE MORE. WORRY LESS.
+        <Reveal delay={260}>
+          <Text style={styles.bottomText}>
+            YOUR EVENT. YOUR EXPERIENCE.
           </Text>
-          <Text style={styles.copyright}>© 2026 KLIKKPAS</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </Reveal>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
   container: {
-    flexGrow: 1,
+    flex: 1,
+    backgroundColor: T.background,
+  },
+  backgroundGlow: {
+    position: "absolute",
+    top: -100,
+    left: -100,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: "rgba(214,180,106,0.055)",
+  },
+  backgroundGlowSecondary: {
+    position: "absolute",
+    bottom: -100,
+    right: -120,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: "rgba(184,145,67,0.035)",
+  },
+  content: {
+    flex: 1,
     paddingHorizontal: 25,
-    paddingTop: 48,
-    paddingBottom: 25,
     justifyContent: "space-between",
   },
-  topSection: {
+  brandSection: {
+    flexDirection: "row",
     alignItems: "center",
-  },
-  logoContainer: {
-    marginBottom: 13,
+    justifyContent: "center",
+    gap: 12,
+    marginTop: 12,
   },
   logo: {
-    width: 58,
-    height: 58,
-    borderRadius: 19,
+    width: 43,
+    height: 43,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   brand: {
-    color: COLORS.text,
-    fontSize: 23,
+    color: T.text,
+    fontSize: 20,
     fontWeight: "900",
-    letterSpacing: 4,
+    letterSpacing: 3.5,
   },
-  tagline: {
-    color: COLORS.textMuted,
-    fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 2,
-    marginTop: 7,
+  middleSection: {
+    width: "100%",
+    gap: 35,
   },
-  heroSection: {
+  headingSection: {
     alignItems: "center",
-    marginTop: 65,
-    marginBottom: 48,
-  },
-  ticketIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: 22,
-    backgroundColor: "rgba(214,180,106,0.09)",
-    borderWidth: 1,
-    borderColor: COLORS.borderGold,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 24,
   },
   heading: {
-    color: COLORS.text,
-    fontSize: 31,
+    color: T.text,
+    fontSize: 34,
     fontWeight: "900",
     textAlign: "center",
-    lineHeight: 40,
-    letterSpacing: -0.8,
+    lineHeight: 43,
+    letterSpacing: -1,
   },
   headingGold: {
-    color: COLORS.primary,
+    color: T.goldLight,
   },
-  description: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 21,
-    textAlign: "center",
-    marginTop: 15,
-    maxWidth: 290,
+  subtitle: {
+    color: T.secondary,
+    fontSize: 12,
+    marginTop: 12,
   },
   selectionSection: {
-    gap: 12,
-  },
-  sectionTitle: {
-    color: COLORS.primary,
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  sectionSubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 5,
-  },
-  optionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.borderGold,
-    borderRadius: 19,
-    padding: 16,
-    minHeight: 86,
     gap: 13,
   },
-  staffCard: {
-    backgroundColor: "#111111",
-    borderColor: COLORS.border,
+  optionPressable: {
+    borderRadius: 18,
+  },
+  optionWrapper: {
+    borderRadius: 18,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: T.border,
+    backgroundColor: "rgba(17,17,20,0.82)",
+  },
+  customerBorder: {
+    borderColor: T.borderGold,
+  },
+  optionCard: {
+    minHeight: 82,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 13,
+    overflow: "hidden",
   },
   optionIcon: {
-    width: 45,
-    height: 45,
-    borderRadius: 14,
-    backgroundColor: "rgba(214,180,106,0.09)",
+    width: 43,
+    height: 43,
+    borderRadius: 13,
+    backgroundColor: "rgba(255,255,255,0.035)",
+    borderWidth: 1,
+    borderColor: T.border,
     alignItems: "center",
     justifyContent: "center",
+  },
+  customerIcon: {
+    backgroundColor: "rgba(214,180,106,0.1)",
+    borderColor: T.borderGold,
   },
   optionText: {
     flex: 1,
     gap: 5,
   },
   optionTitle: {
-    color: COLORS.text,
-    fontSize: 13,
+    color: T.text,
+    fontSize: 12,
     fontWeight: "800",
   },
   optionDescription: {
-    color: COLORS.textSecondary,
+    color: T.secondary,
     fontSize: 10,
     lineHeight: 15,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
     transform: [{ scale: 0.985 }],
   },
-  footer: {
-    alignItems: "center",
-    marginTop: 45,
-  },
-  footerLine: {
-    width: 42,
-    height: 2,
-    backgroundColor: COLORS.primaryDark,
-    borderRadius: 5,
-    marginBottom: 13,
-  },
-  footerText: {
-    color: COLORS.textMuted,
+  bottomText: {
+    color: "rgba(150,147,154,0.55)",
     fontSize: 8,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 1.8,
-  },
-  copyright: {
-    color: COLORS.textMuted,
-    fontSize: 9,
-    marginTop: 9,
+    textAlign: "center",
+    marginBottom: 12,
   },
 });

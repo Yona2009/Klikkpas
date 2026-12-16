@@ -5,7 +5,6 @@ import {
   Bell,
   CalendarDays,
   ChevronRight,
-  Flame,
   MapPin,
   Search,
 } from "lucide-react-native";
@@ -35,9 +34,9 @@ type EventItem = {
   category: Category;
   date: string;
   location: string;
+  venueId: "jis" | "gbk" | "jakarta-arena";
   price: string;
   poster: string;
-  tag: string;
 };
 
 const PAD = 20;
@@ -54,7 +53,6 @@ const T = {
   goldSoft: "rgba(214,180,106,0.12)",
   goldLine: COLORS.borderGold,
   ink: "#15110A",
-  coral: "#FF6B5B",
 };
 
 const events: EventItem[] = [
@@ -64,11 +62,11 @@ const events: EventItem[] = [
     artist: "The Weeknd",
     category: "International",
     date: "SAMPLE DATE",
-    location: "International Stadium",
+    location: "Jakarta International Stadium",
+    venueId: "jis",
     price: "Rp850.000",
     poster:
       "https://files.nowre.com/articles/2025/09/541745713_18543642646015243_2123715483220859669_n.jpg",
-    tag: "HOT",
   },
   {
     id: "2",
@@ -77,10 +75,10 @@ const events: EventItem[] = [
     category: "International",
     date: "SAMPLE DATE",
     location: "Jakarta International Stadium",
+    venueId: "jis",
     price: "Rp950.000",
     poster:
       "https://www.newdope.com/content/images/size/w1200/2026/01/bruno-tour.jpg",
-    tag: "POPULAR",
   },
   {
     id: "3",
@@ -88,11 +86,11 @@ const events: EventItem[] = [
     artist: "BLACKPINK",
     category: "K-Pop",
     date: "SAMPLE DATE",
-    location: "International Stadium",
+    location: "Jakarta International Stadium",
+    venueId: "jis",
     price: "Rp1.200.000",
     poster:
       "https://i.pinimg.com/736x/a6/0d/e4/a60de4d6f5299e382a4b37020aef3b58.jpg",
-    tag: "TRENDING",
   },
   {
     id: "4",
@@ -100,11 +98,11 @@ const events: EventItem[] = [
     artist: "Backstreet Boys",
     category: "Boyband",
     date: "SAMPLE DATE",
-    location: "Concert Arena",
+    location: "Jakarta Arena",
+    venueId: "jakarta-arena",
     price: "Rp750.000",
     poster:
       "https://i.pinimg.com/1200x/92/d0/66/92d0660d458b7213eb45399379f7979a.jpg",
-    tag: "POPULAR",
   },
   {
     id: "6",
@@ -112,10 +110,10 @@ const events: EventItem[] = [
     artist: "Hindia",
     category: "Local",
     date: "SAMPLE DATE",
-    location: "Jakarta",
+    location: "Jakarta International Stadium",
+    venueId: "jis",
     price: "Rp250.000",
     poster: "https://pbs.twimg.com/media/G59-haPaEAAtxzE.jpg",
-    tag: "LOCAL",
   },
   {
     id: "7",
@@ -124,10 +122,10 @@ const events: EventItem[] = [
     category: "K-Pop",
     date: "SAMPLE DATE",
     location: "Jakarta Arena",
+    venueId: "jakarta-arena",
     price: "Rp950.000",
     poster:
       "https://i.pinimg.com/736x/01/0c/28/010c28a9ddb56b56f20a0d4c9dae3d2d.jpg",
-    tag: "HOT",
   },
   {
     id: "15",
@@ -135,11 +133,11 @@ const events: EventItem[] = [
     artist: "Taylor Swift",
     category: "International",
     date: "SAMPLE DATE",
-    location: "International Stadium",
+    location: "Jakarta International Stadium",
+    venueId: "jis",
     price: "Rp1.800.000",
     poster:
       "https://i.pinimg.com/1200x/bd/3b/f4/bd3bf451ebb9ec3be26c25ca98ea0808.jpg",
-    tag: "POPULAR",
   },
   {
     id: "19",
@@ -147,31 +145,13 @@ const events: EventItem[] = [
     artist: "Tulus",
     category: "Local",
     date: "SAMPLE DATE",
-    location: "Jakarta Convention Center",
+    location: "Gelora Bung Karno",
+    venueId: "gbk",
     price: "Rp350.000",
     poster:
       "https://i.pinimg.com/1200x/2c/05/15/2c0515823062b770b1f826c7926635c7.jpg",
-    tag: "LOCAL",
   },
 ];
-
-function TagPill({ label }: { label: string }) {
-  const isHot = label === "HOT";
-
-  return (
-    <View style={[styles.tag, isHot ? styles.tagHot : styles.tagGold]}>
-      {isHot && <Flame size={11} color={T.coral} />}
-      <Text
-        style={[
-          styles.tagText,
-          { color: isHot ? T.coral : T.gold },
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
 
 function SectionHeader({
   title,
@@ -243,6 +223,7 @@ function FeaturedCard({
 
       <View style={styles.featuredContent}>
         <Text style={styles.featuredArtist}>{event.artist}</Text>
+
         <Text style={styles.featuredTitle} numberOfLines={2}>
           {event.title}
         </Text>
@@ -299,11 +280,6 @@ function EventCard({
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
-
-        <LinearGradient
-          colors={["rgba(8,8,8,0)", "rgba(8,8,8,0.35)"]}
-          style={StyleSheet.absoluteFill}
-        />
       </View>
 
       <View style={styles.eventInfo}>
@@ -341,6 +317,7 @@ export default function HomeScreen() {
 
   const featuredEvents = events.slice(0, 4);
   const recommendedEvents = events.slice(4);
+
   const featuredWidth = Math.round(width * 0.82);
   const cardWidth = Math.floor((width - PAD * 2 - GAP) / 2);
 
@@ -368,12 +345,8 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scroll}
       >
-        {/* SEARCH AND NOTIFICATION */}
         <View style={styles.topBar}>
-          <Pressable
-            onPress={openExplore}
-            style={styles.searchBox}
-          >
+          <Pressable onPress={openExplore} style={styles.searchBox}>
             <Search size={19} color={T.muted} />
 
             <TextInput
@@ -402,11 +375,9 @@ export default function HomeScreen() {
             accessibilityLabel="Notifications"
           >
             <Bell size={20} color={T.gold} />
-            <View style={styles.notificationDot} />
           </Pressable>
         </View>
 
-        {/* FEATURED */}
         <View style={styles.section}>
           <SectionHeader
             title="Featured events"
@@ -431,7 +402,6 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
-        {/* RECOMMENDED EVENTS */}
         <View style={styles.section}>
           <SectionHeader
             title="Recommended for you"
@@ -474,7 +444,6 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
 
-  // Top bar
   topBar: {
     marginHorizontal: PAD,
     marginBottom: 30,
@@ -485,11 +454,11 @@ const styles = StyleSheet.create({
   searchBox: {
     flex: 1,
     height: 54,
-    paddingHorizontal: 15,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
     gap: 11,
-    borderRadius: 17,
+    borderRadius: 27,
     backgroundColor: T.surface,
     borderWidth: 1,
     borderColor: T.line,
@@ -511,26 +480,14 @@ const styles = StyleSheet.create({
   notificationButton: {
     width: 54,
     height: 54,
-    borderRadius: 17,
+    borderRadius: 27,
     backgroundColor: T.surface,
     borderWidth: 1,
     borderColor: T.goldLine,
     alignItems: "center",
     justifyContent: "center",
   },
-  notificationDot: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: T.coral,
-    borderWidth: 1.5,
-    borderColor: T.surface,
-  },
 
-  // Sections
   section: {
     marginBottom: 30,
   },
@@ -568,7 +525,6 @@ const styles = StyleSheet.create({
     gap: GAP,
   },
 
-  // Featured
   featuredCard: {
     height: 340,
     borderRadius: 25,
@@ -576,11 +532,6 @@ const styles = StyleSheet.create({
     backgroundColor: T.surface,
     borderWidth: 1,
     borderColor: T.goldLine,
-  },
-  featuredTag: {
-    position: "absolute",
-    top: 15,
-    left: 15,
   },
   featuredContent: {
     position: "absolute",
@@ -644,30 +595,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
 
-  // Tags
-  tag: {
-    height: 24,
-    paddingHorizontal: 9,
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  tagGold: {
-    backgroundColor: "rgba(15,12,6,0.78)",
-    borderColor: T.goldLine,
-  },
-  tagHot: {
-    backgroundColor: "rgba(15,12,6,0.78)",
-    borderColor: "rgba(255,107,91,0.45)",
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: "800",
-  },
-
-  // Event cards
   eventGrid: {
     paddingHorizontal: PAD,
     flexDirection: "row",
@@ -682,11 +609,6 @@ const styles = StyleSheet.create({
     backgroundColor: T.surface,
     borderWidth: 1,
     borderColor: T.line,
-  },
-  eventTag: {
-    position: "absolute",
-    top: 10,
-    left: 10,
   },
   eventInfo: {
     paddingTop: 11,

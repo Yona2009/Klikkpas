@@ -23,6 +23,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react-native";
+import { Logo } from "idn-finlogos/react-native";
 
 const COLORS = {
   background: "#08080B",
@@ -41,8 +42,6 @@ const COLORS = {
 
 const PAD = 22;
 const DEFAULT_SERVICE_FEE = 5000;
-const STEPS = ["Tickets", "Review", "Payment"];
-const CURRENT_STEP = 2;
 
 type PaymentType = "ewallet" | "qris" | "bank" | "card";
 
@@ -52,22 +51,99 @@ type PaymentMethod = {
   description: string;
   type: PaymentType;
   initials: string;
+  logoSlug: string;
+  secondaryLogoSlug?: string;
 };
 
 const PAYMENT_METHODS: PaymentMethod[] = [
-  { id: "gopay", name: "GoPay", description: "Pay using GoPay", type: "ewallet", initials: "G" },
-  { id: "dana", name: "DANA", description: "Pay using DANA", type: "ewallet", initials: "D" },
-  { id: "ovo", name: "OVO", description: "Pay using OVO", type: "ewallet", initials: "O" },
-  { id: "shopeepay", name: "ShopeePay", description: "Pay using ShopeePay", type: "ewallet", initials: "S" },
-  { id: "qris", name: "QRIS", description: "Scan QR code to pay", type: "qris", initials: "QR" },
-  { id: "bca", name: "BCA Virtual Account", description: "Transfer through BCA", type: "bank", initials: "BCA" },
-  { id: "bni", name: "BNI Virtual Account", description: "Transfer through BNI", type: "bank", initials: "BNI" },
-  { id: "bri", name: "BRI Virtual Account", description: "Transfer through BRI", type: "bank", initials: "BRI" },
-  { id: "mandiri", name: "Mandiri Virtual Account", description: "Transfer through Mandiri", type: "bank", initials: "MDR" },
-  { id: "card", name: "Credit / Debit Card", description: "Visa, Mastercard and others", type: "card", initials: "CARD" },
+  {
+    id: "gopay",
+    name: "GoPay",
+    description: "Pay using GoPay",
+    type: "ewallet",
+    initials: "G",
+    logoSlug: "gopay",
+  },
+  {
+    id: "dana",
+    name: "DANA",
+    description: "Pay using DANA",
+    type: "ewallet",
+    initials: "D",
+    logoSlug: "dana",
+  },
+  {
+    id: "ovo",
+    name: "OVO",
+    description: "Pay using OVO",
+    type: "ewallet",
+    initials: "O",
+    logoSlug: "ovo",
+  },
+  {
+    id: "shopeepay",
+    name: "ShopeePay",
+    description: "Pay using ShopeePay",
+    type: "ewallet",
+    initials: "S",
+    logoSlug: "shopee-pay",
+  },
+  {
+    id: "qris",
+    name: "QRIS",
+    description: "Scan QR code to pay",
+    type: "qris",
+    initials: "QR",
+    logoSlug: "qris",
+  },
+  {
+    id: "bca",
+    name: "BCA Virtual Account",
+    description: "Transfer through BCA",
+    type: "bank",
+    initials: "BCA",
+    logoSlug: "bca",
+  },
+  {
+    id: "bni",
+    name: "BNI Virtual Account",
+    description: "Transfer through BNI",
+    type: "bank",
+    initials: "BNI",
+    logoSlug: "bni",
+  },
+  {
+    id: "bri",
+    name: "BRI Virtual Account",
+    description: "Transfer through BRI",
+    type: "bank",
+    initials: "BRI",
+    logoSlug: "bri",
+  },
+  {
+    id: "mandiri",
+    name: "Mandiri Virtual Account",
+    description: "Transfer through Mandiri",
+    type: "bank",
+    initials: "MDR",
+    logoSlug: "mandiri",
+  },
+  {
+    id: "card",
+    name: "Credit / Debit Card",
+    description: "Visa, Mastercard and others",
+    type: "card",
+    initials: "CARD",
+    logoSlug: "visa",
+    secondaryLogoSlug: "mastercard",
+  },
 ];
 
-const GROUPS: { type: PaymentType; title: string; icon: LucideIcon }[] = [
+const GROUPS: {
+  type: PaymentType;
+  title: string;
+  icon: LucideIcon;
+}[] = [
   { type: "ewallet", title: "E-wallet", icon: Smartphone },
   { type: "qris", title: "QR payment", icon: QrCode },
   { type: "bank", title: "Virtual account", icon: Building2 },
@@ -81,39 +157,6 @@ const toAmount = (value?: string) => {
 
 const formatPrice = (value: number) =>
   `Rp${Math.max(0, value).toLocaleString("id-ID")}`;
-
-/* ---------- Small components ---------- */
-
-function StepIndicator() {
-  return (
-    <View style={styles.steps}>
-      {STEPS.map((label, index) => {
-        const done = index < CURRENT_STEP;
-        const active = index === CURRENT_STEP;
-
-        return (
-          <View key={label} style={styles.step}>
-            <View
-              style={[
-                styles.stepBar,
-                (done || active) && styles.stepBarOn,
-              ]}
-            />
-            <Text
-              style={[
-                styles.stepLabel,
-                done && styles.stepLabelDone,
-                active && styles.stepLabelActive,
-              ]}
-            >
-              {label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
 
 function MethodRow({
   method,
@@ -142,19 +185,28 @@ function MethodRow({
           selected && styles.methodTileSelected,
         ]}
       >
-        <Text
-          style={[
-            styles.methodInitials,
-            selected && styles.methodInitialsSelected,
-          ]}
-        >
-          {method.initials}
-        </Text>
+        <View style={styles.logoContainer}>
+          <Logo
+            slug={method.logoSlug}
+            width={method.secondaryLogoSlug ? 20 : 38}
+            height={method.secondaryLogoSlug ? 20 : 26}
+          />
+
+          {method.secondaryLogoSlug && (
+            <Logo
+              slug={method.secondaryLogoSlug}
+              width={20}
+              height={20}
+            />
+          )}
+        </View>
       </View>
 
       <View style={styles.methodText}>
         <Text style={styles.methodName}>{method.name}</Text>
-        <Text style={styles.methodDesc}>{method.description}</Text>
+        <Text style={styles.methodDesc}>
+          {method.description}
+        </Text>
       </View>
 
       <View style={[styles.radio, selected && styles.radioSelected]}>
@@ -166,8 +218,6 @@ function MethodRow({
   );
 }
 
-/* ---------- Screen ---------- */
-
 export default function PaymentMethodScreen() {
   const router = useRouter();
 
@@ -178,6 +228,10 @@ export default function PaymentMethodScreen() {
     category?: string;
     ticketCategory?: string;
     date?: string;
+    dateStart?: string;
+    dateEnd?: string;
+    venueId?: string;
+    venueName?: string;
     location?: string;
     price?: string;
     poster?: string;
@@ -191,6 +245,12 @@ export default function PaymentMethodScreen() {
   const [selectedMethod, setSelectedMethod] = useState("");
 
   const ticketCategory = params.ticketCategory || "Regular";
+
+  const date =
+    params.date ||
+    (params.dateStart && params.dateEnd
+      ? `${params.dateStart} – ${params.dateEnd}`
+      : "Date to be announced");
 
   const price = toAmount(params.price);
   const quantity = Math.max(1, toAmount(params.quantity) || 1);
@@ -225,7 +285,11 @@ export default function PaymentMethodScreen() {
         artist: params.artist || "",
         category: params.category || "",
         ticketCategory,
-        date: params.date || "",
+        date,
+        dateStart: params.dateStart || "",
+        dateEnd: params.dateEnd || "",
+        venueId: params.venueId || "",
+        venueName: params.venueName || "",
         location: params.location || "",
         price: String(price),
         poster: params.poster || "",
@@ -235,6 +299,7 @@ export default function PaymentMethodScreen() {
         serviceFee: String(serviceFee),
         total: String(total),
         paymentMethod: selected?.name || "Payment method",
+        paymentMethodId: selected?.id || "",
       },
     });
   };
@@ -243,38 +308,32 @@ export default function PaymentMethodScreen() {
     <>
       <StatusBar style="light" />
 
-      <SafeAreaView
-        style={styles.safe}
-        edges={["top", "bottom"]}
-      >
-       
-{/* HEADER */}
-<View style={styles.header}>
-  <Pressable
-    onPress={() => router.back()}
-    hitSlop={8}
-    accessibilityRole="button"
-    accessibilityLabel="Go back"
-    style={({ pressed }) => [
-      styles.iconBtn,
-      pressed && styles.pressed,
-    ]}
-  >
-    <ArrowLeft size={20} color={COLORS.white} />
-  </Pressable>
+      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+        {/* HEADER */}
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            style={({ pressed }) => [
+              styles.iconBtn,
+              pressed && styles.pressed,
+            ]}
+          >
+            <ArrowLeft size={20} color={COLORS.white} />
+          </Pressable>
 
-  <Text style={styles.headerTitle}>Payment method</Text>
+          <Text style={styles.headerTitle}>Payment method</Text>
 
-  <View style={styles.headerSpacer} />
-</View>
+          <View style={styles.headerSpacer} />
+        </View>
 
-
+        {/* CONTENT */}
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
         >
-          <StepIndicator />
-
           {/* TOTAL */}
           <LinearGradient
             colors={["#2A2317", "#16140E", "#101015"]}
@@ -318,6 +377,23 @@ export default function PaymentMethodScreen() {
             </View>
           </LinearGradient>
 
+          {/* EVENT INFORMATION */}
+          <View style={styles.eventInfo}>
+            <Text style={styles.eventInfoTitle}>Event information</Text>
+
+            <Text style={styles.eventInfoText}>
+              {params.artist || "Artist"}
+            </Text>
+
+            <Text style={styles.eventInfoText}>{date}</Text>
+
+            <Text style={styles.eventInfoText}>
+              {params.venueName ||
+                params.location ||
+                "Venue to be announced"}
+            </Text>
+          </View>
+
           {/* METHODS */}
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>
@@ -334,6 +410,7 @@ export default function PaymentMethodScreen() {
                 <View style={styles.groupIcon}>
                   <Icon size={15} color={COLORS.goldLight} />
                 </View>
+
                 <Text style={styles.groupTitle}>{title}</Text>
               </View>
 
@@ -366,10 +443,10 @@ export default function PaymentMethodScreen() {
           </View>
         </ScrollView>
 
-        {/* PURCHASE BAR */}
+        {/* BOTTOM PAYMENT BAR */}
         <View style={styles.bottomBar}>
-          <View>
-            <Text style={styles.bottomLabel}>Total payment</Text>
+          <View style={styles.bottomInfo}>
+            <Text style={styles.bottomLabel}>TOTAL PAYMENT</Text>
             <Text style={styles.bottomAmount}>
               {formatPrice(total)}
             </Text>
@@ -379,36 +456,32 @@ export default function PaymentMethodScreen() {
             onPress={handleContinue}
             disabled={!selectedMethod}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !selectedMethod }}
+            accessibilityLabel="Continue to payment"
             style={({ pressed }) => [
-              styles.continueBtn,
-              !selectedMethod && styles.continueBtnDisabled,
+              styles.continueButton,
+              !selectedMethod && styles.continueButtonDisabled,
               pressed && selectedMethod && styles.pressed,
             ]}
           >
-            {selectedMethod ? (
-              <LinearGradient
-                colors={[COLORS.goldLight, COLORS.gold]}
-                style={styles.continueGradient}
-              >
-                <Text style={styles.continueText}>Continue</Text>
-                <ArrowRight size={18} color={COLORS.ink} />
-              </LinearGradient>
-            ) : (
-              <View style={styles.continueGradient}>
-                <Text style={styles.continueTextDisabled}>
-                  Choose a method
-                </Text>
-              </View>
-            )}
+            <LinearGradient
+              colors={
+                selectedMethod
+                  ? [COLORS.goldLight, COLORS.gold]
+                  : ["#55504A", "#403B35"]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+
+            <Text style={styles.continueText}>Continue</Text>
+            <ArrowRight size={17} color={COLORS.ink} />
           </Pressable>
         </View>
       </SafeAreaView>
     </>
   );
 }
-
-/* ---------- Styles ---------- */
 
 const styles = StyleSheet.create({
   safe: {
@@ -420,69 +493,38 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
 
-  
-/* Header */
-header: {
-  height: 64,
-  paddingHorizontal: PAD,
-  flexDirection: "row",
-  alignItems: "center",
-  justifyContent: "space-between",
-},
-iconBtn: {
-  width: 42,
-  height: 42,
-  borderRadius: 14,
-  backgroundColor: COLORS.surface,
-  borderWidth: 1,
-  borderColor: COLORS.border,
-  alignItems: "center",
-  justifyContent: "center",
-},
-headerTitle: {
-  color: COLORS.white,
-  fontSize: 16,
-  fontWeight: "800",
-},
-headerSpacer: {
-  width: 42,
-},
-
-  /* Steps */
-  steps: {
+  /* Header */
+  header: {
+    height: 64,
+    paddingHorizontal: PAD,
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 24,
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  step: {
-    flex: 1,
-    gap: 9,
+  iconBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  stepBar: {
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: "rgba(255,255,255,0.1)",
+  headerTitle: {
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: "800",
   },
-  stepBarOn: {
-    backgroundColor: COLORS.gold,
-  },
-  stepLabel: {
-    color: COLORS.muted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  stepLabelDone: {
-    color: COLORS.sub,
-  },
-  stepLabelActive: {
-    color: COLORS.gold,
+  headerSpacer: {
+    width: 42,
   },
 
   /* Scroll */
   scroll: {
     paddingHorizontal: PAD,
     paddingTop: 16,
-    paddingBottom: 24,
+    paddingBottom: 180,
   },
 
   /* Total card */
@@ -504,9 +546,9 @@ headerSpacer: {
   },
   totalAmount: {
     color: COLORS.white,
-    fontSize: 30,
+    fontSize: 25,
     fontWeight: "900",
-    letterSpacing: -0.8,
+    letterSpacing: -0.5,
     marginTop: 6,
   },
   totalIcon: {
@@ -560,6 +602,28 @@ headerSpacer: {
     color: COLORS.goldLight,
     fontSize: 12,
     fontWeight: "700",
+  },
+
+  /* Event information */
+  eventInfo: {
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 6,
+  },
+  eventInfoTitle: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 3,
+  },
+  eventInfoText: {
+    color: COLORS.sub,
+    fontSize: 12,
+    lineHeight: 18,
   },
 
   /* Section */
@@ -620,21 +684,15 @@ headerSpacer: {
   methodTile: {
     width: 44,
     height: 44,
-    borderRadius: 14,
-    backgroundColor: COLORS.raised,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   methodTileSelected: {
-    backgroundColor: "rgba(212,175,55,0.16)",
-  },
-  methodInitials: {
-    color: COLORS.sub,
-    fontSize: 12,
-    fontWeight: "900",
-  },
-  methodInitialsSelected: {
-    color: COLORS.goldLight,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: COLORS.gold,
   },
   methodText: {
     flex: 1,
@@ -698,55 +756,62 @@ headerSpacer: {
     marginTop: 4,
   },
 
-  /* Purchase bar */
+  logoContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+
+  /* Bottom payment bar */
   bottomBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
+    elevation: 20,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: PAD,
     paddingTop: 14,
-    paddingBottom: 16,
-    backgroundColor: "rgba(12,12,17,0.98)",
+    paddingBottom: 28,
+    backgroundColor: COLORS.background,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
+  bottomInfo: {
+    flex: 1,
+  },
   bottomLabel: {
     color: COLORS.muted,
-    fontSize: 12,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
   bottomAmount: {
     color: COLORS.goldLight,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "900",
-    marginTop: 2,
+    marginTop: 4,
   },
-  continueBtn: {
-    width: 176,
-    height: 52,
-    borderRadius: 16,
+  continueButton: {
+    height: 44,
+    paddingHorizontal: 20,
+    borderRadius: 14,
     overflow: "hidden",
-    backgroundColor: COLORS.gold,
-  },
-  continueBtnDisabled: {
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  continueGradient: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
+  continueButtonDisabled: {
+    opacity: 0.55,
+  },
   continueText: {
     color: COLORS.ink,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  continueTextDisabled: {
-    color: COLORS.muted,
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "900",
   },
 });

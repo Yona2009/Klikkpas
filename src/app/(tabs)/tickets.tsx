@@ -1,3 +1,4 @@
+
 import { useCallback, useState } from "react";
 import {
   Image,
@@ -21,7 +22,6 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import QRCode from "react-native-qrcode-svg";
-import { LinearGradient } from "expo-linear-gradient";
 
 import { COLORS } from "../../constants";
 import { getTickets, type StoredTicket } from "../../utils/ticketStorage";
@@ -52,29 +52,7 @@ const TABS: { key: TicketTab; label: string; icon: LucideIcon }[] = [
 const getQrValue = (ticket: StoredTicket) =>
   ticket.qrCode || `KLIKKPAS|LEGACY|${ticket.id}`;
 
-/* ---------- Small components ---------- */
-
-function SummaryStat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: number;
-}) {
-  return (
-    <View style={styles.stat}>
-      <View style={styles.statIcon}>
-        <Icon size={16} color={T.gold} />
-      </View>
-      <View>
-        <Text style={styles.statValue}>{value}</Text>
-        <Text style={styles.statLabel}>{label}</Text>
-      </View>
-    </View>
-  );
-}
+/* ---------- Ticket Card ---------- */
 
 function TicketCard({
   ticket,
@@ -87,7 +65,6 @@ function TicketCard({
 
   return (
     <View style={styles.ticket}>
-      {/* Event */}
       <View style={styles.ticketTop}>
         {ticket.poster ? (
           <Image source={{ uri: ticket.poster }} style={styles.poster} />
@@ -108,6 +85,7 @@ function TicketCard({
           <Text style={styles.ticketArtist} numberOfLines={1}>
             {ticket.artist}
           </Text>
+
           <Text style={styles.ticketTitle} numberOfLines={2}>
             {ticket.title}
           </Text>
@@ -118,6 +96,7 @@ function TicketCard({
               {ticket.date}
             </Text>
           </View>
+
           <View style={styles.metaRow}>
             <MapPin size={12} color={T.gold} />
             <Text style={styles.metaText} numberOfLines={1}>
@@ -127,31 +106,31 @@ function TicketCard({
         </View>
       </View>
 
-      {/* Perforation: the ticket's tear line */}
       <View style={styles.perforation}>
         <View style={[styles.notch, styles.notchLeft]} />
         <View style={styles.perfLine} />
         <View style={[styles.notch, styles.notchRight]} />
       </View>
 
-      {/* Stub */}
       <View style={styles.stub}>
         <View style={styles.stubInfo}>
-  <Text style={styles.stubLabel}>Ticket price</Text>
-  <Text style={styles.stubPrice}>{ticket.price}</Text>
+          <Text style={styles.stubLabel}>Ticket price</Text>
+          <Text style={styles.stubPrice}>{ticket.price}</Text>
 
-  <Text style={[styles.stubLabel, { marginTop: 8 }]}>
-    Ticket category
-  </Text>
-  <Text style={styles.stubId}>
-    {ticket.ticketCategory || "Regular"}
-  </Text>
+          <Text style={[styles.stubLabel, { marginTop: 8 }]}>
+            Ticket category
+          </Text>
+          <Text style={styles.stubId}>
+            {ticket.ticketCategory || "Regular"}
+          </Text>
 
-  <Text style={[styles.stubLabel, { marginTop: 8 }]}>Ticket ID</Text>
-  <Text style={styles.stubId} numberOfLines={1}>
-    {ticket.id}
-  </Text>
-</View>
+          <Text style={[styles.stubLabel, { marginTop: 8 }]}>
+            Ticket ID
+          </Text>
+          <Text style={styles.stubId} numberOfLines={1}>
+            {ticket.id}
+          </Text>
+        </View>
 
         <Pressable
           onPress={onEnlarge}
@@ -166,10 +145,13 @@ function TicketCard({
           />
         </Pressable>
       </View>
+
       <Text style={styles.stubHint}>Tap the QR code to enlarge</Text>
     </View>
   );
 }
+
+/* ---------- Empty State ---------- */
 
 function EmptyState({
   isUpcoming,
@@ -183,9 +165,11 @@ function EmptyState({
       <View style={styles.emptyIcon}>
         <Ticket size={26} color={T.gold} />
       </View>
+
       <Text style={styles.emptyTitle}>
         {isUpcoming ? "No upcoming tickets" : "No past events yet"}
       </Text>
+
       <Text style={styles.emptyDesc}>
         {isUpcoming
           ? "Find a concert you love and your tickets will appear here."
@@ -195,7 +179,10 @@ function EmptyState({
       {isUpcoming && (
         <Pressable
           onPress={onExplore}
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.primaryBtn,
+            pressed && styles.pressed,
+          ]}
         >
           <Text style={styles.primaryBtnText}>Explore events</Text>
           <ArrowUpRight size={16} color={T.ink} />
@@ -212,7 +199,9 @@ export default function TicketsScreen() {
 
   const [activeTab, setActiveTab] = useState<TicketTab>("upcoming");
   const [tickets, setTickets] = useState<StoredTicket[]>([]);
-  const [selectedTicket, setSelectedTicket] = useState<StoredTicket | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<StoredTicket | null>(
+    null
+  );
 
   const loadTickets = useCallback(async () => {
     const savedTickets = await getTickets();
@@ -225,8 +214,13 @@ export default function TicketsScreen() {
     }, [loadTickets])
   );
 
-  const upcomingTickets = tickets.filter((ticket) => ticket.status === "upcoming");
-  const pastTickets = tickets.filter((ticket) => ticket.status === "past");
+  const upcomingTickets = tickets.filter(
+    (ticket) => ticket.status === "upcoming"
+  );
+
+  const pastTickets = tickets.filter(
+    (ticket) => ticket.status === "past"
+  );
 
   const isUpcoming = activeTab === "upcoming";
   const visibleTickets = isUpcoming ? upcomingTickets : pastTickets;
@@ -243,41 +237,24 @@ export default function TicketsScreen() {
         <View style={styles.header}>
           <View>
             <Text style={styles.title}>My Tickets</Text>
-            <Text style={styles.subtitle}>Your concert experiences, in one place</Text>
+            <Text style={styles.subtitle}>
+              Your concert experiences, in one place
+            </Text>
           </View>
+
           <View style={styles.iconBtn}>
             <Ticket size={18} color={T.gold} />
           </View>
         </View>
 
-        {/* Summary */}
-        <LinearGradient
-          colors={["#2A2317", "#16140E", "#101015"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.summary}
-        >
-          <View style={styles.summaryTop}>
-            <View>
-              <Text style={styles.summaryLabel}>Total tickets</Text>
-              <Text style={styles.summaryNumber}>{tickets.length}</Text>
-            </View>
-            <View style={styles.summaryIcon}>
-              <Ticket size={22} color={T.gold} />
-            </View>
-          </View>
-
-          <View style={styles.summaryRow}>
-            <SummaryStat icon={CalendarDays} label="Upcoming" value={upcomingTickets.length} />
-            <SummaryStat icon={History} label="Past events" value={pastTickets.length} />
-          </View>
-        </LinearGradient>
-
         {/* Tabs */}
         <View style={styles.tabsWrap}>
           {TABS.map(({ key, label, icon: Icon }) => {
             const active = activeTab === key;
-            const count = key === "upcoming" ? upcomingTickets.length : pastTickets.length;
+            const count =
+              key === "upcoming"
+                ? upcomingTickets.length
+                : pastTickets.length;
 
             return (
               <Pressable
@@ -287,12 +264,27 @@ export default function TicketsScreen() {
                 hitSlop={6}
               >
                 <Icon size={15} color={active ? T.gold : T.muted} />
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
-                <View style={[styles.countPill, active && styles.countPillActive]}>
-                  <Text style={[styles.countText, active && styles.countTextActive]}>
+
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                  {label}
+                </Text>
+
+                <View
+                  style={[
+                    styles.countPill,
+                    active && styles.countPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.countText,
+                      active && styles.countTextActive,
+                    ]}
+                  >
                     {count}
                   </Text>
                 </View>
+
                 {active && <View style={styles.tabIndicator} />}
               </Pressable>
             );
@@ -322,17 +314,22 @@ export default function TicketsScreen() {
           <View style={styles.infoIcon}>
             <Sparkles size={16} color={T.gold} />
           </View>
+
           <View style={{ flex: 1 }}>
-            <Text style={styles.infoTitle}>Your tickets, always ready</Text>
+            <Text style={styles.infoTitle}>
+              Your tickets, always ready
+            </Text>
+
             <Text style={styles.infoDesc}>
-              Each ticket has its own QR code saved on this device. Online ticket
-              verification will be available when the backend is connected.
+              Each ticket has its own QR code saved on this device. Online
+              ticket verification will be available when the backend is
+              connected.
             </Text>
           </View>
         </View>
       </ScrollView>
 
-      {/* QR modal */}
+      {/* QR Modal */}
       <Modal
         visible={selectedTicket !== null}
         transparent
@@ -341,21 +338,24 @@ export default function TicketsScreen() {
         onRequestClose={closeQrModal}
       >
         <View style={styles.overlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeQrModal} />
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={closeQrModal}
+          />
 
           {selectedTicket && (
             <View style={styles.modalCard}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Your ticket</Text>
-                <Pressable onPress={closeQrModal} hitSlop={8} style={styles.iconBtn}>
-                  <X size={18} color={T.text} />
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={closeQrModal}
+                hitSlop={10}
+                style={styles.modalClose}
+              >
+                <X size={19} color={T.sub} />
+              </Pressable>
 
-              <Text style={styles.modalEvent} numberOfLines={2}>
+              <Text style={styles.modalEventTitle} numberOfLines={2}>
                 {selectedTicket.title}
               </Text>
-              <Text style={styles.modalArtist}>{selectedTicket.artist}</Text>
 
               <View style={styles.modalQr}>
                 <QRCode
@@ -367,21 +367,11 @@ export default function TicketsScreen() {
                 />
               </View>
 
-              <Text style={styles.modalHint}>
-                Present this QR code when your ticket is ready for verification.
+              <Text style={styles.modalIdLabel}>TICKET ID</Text>
+
+              <Text style={styles.modalId} selectable>
+                {selectedTicket.id}
               </Text>
-
-              <View style={styles.modalIdRow}>
-                <Text style={styles.stubLabel}>Ticket ID</Text>
-                <Text style={styles.modalId}>{selectedTicket.id}</Text>
-              </View>
-
-              <Pressable
-                onPress={closeQrModal}
-                style={({ pressed }) => [styles.primaryBtn, styles.modalBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.primaryBtnText}>Close</Text>
-              </Pressable>
             </View>
           )}
         </View>
@@ -389,6 +379,8 @@ export default function TicketsScreen() {
     </SafeAreaView>
   );
 }
+
+/* ---------- Styles ---------- */
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: T.bg },
@@ -402,7 +394,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 22,
   },
-  title: { color: T.text, fontSize: 30, fontWeight: "800", letterSpacing: -0.9 },
+  title: {
+    color: T.text,
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.9,
+  },
   subtitle: { color: T.muted, fontSize: 13, marginTop: 4 },
   iconBtn: {
     width: 42,
@@ -414,57 +411,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
-  /* Summary */
-  summary: {
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: T.goldLine,
-    marginBottom: 26,
-  },
-  summaryTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  summaryLabel: { color: "#BBAE8A", fontSize: 13, fontWeight: "600" },
-  summaryNumber: {
-    color: "#F5D77A",
-    fontSize: 44,
-    fontWeight: "800",
-    letterSpacing: -1.2,
-    marginTop: 4,
-  },
-  summaryIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    backgroundColor: T.goldSoft,
-    borderWidth: 1,
-    borderColor: T.goldLine,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  summaryRow: {
-    flexDirection: "row",
-    gap: 16,
-    marginTop: 18,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.08)",
-  },
-  stat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statValue: { color: T.text, fontSize: 18, fontWeight: "800" },
-  statLabel: { color: T.sub, fontSize: 11, marginTop: 1 },
 
   /* Tabs */
   tabsWrap: {
@@ -556,7 +502,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   metaText: { color: T.sub, fontSize: 12, flex: 1 },
 
-  /* Tear line with notches */
+  /* Tear line */
   perforation: {
     height: 22,
     flexDirection: "row",
@@ -670,62 +616,62 @@ const styles = StyleSheet.create({
   infoTitle: { color: T.text, fontSize: 13, fontWeight: "700" },
   infoDesc: { color: T.sub, fontSize: 12, lineHeight: 18, marginTop: 4 },
 
-  /* QR modal */
+  /* QR Modal */
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.8)",
+    backgroundColor: "rgba(0,0,0,0.82)",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
   },
   modalCard: {
     width: "100%",
-    maxWidth: 380,
+    maxWidth: 340,
     backgroundColor: "#15151C",
-    borderRadius: 24,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: T.goldLine,
-    padding: 22,
+    padding: 24,
     alignItems: "center",
   },
-  modalHeader: {
+  modalClose: {
+    alignSelf: "flex-end",
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.10)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  modalEventTitle: {
     width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  modalTitle: { color: T.text, fontSize: 20, fontWeight: "800" },
-  modalEvent: {
     color: T.text,
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "800",
     textAlign: "center",
-    marginTop: 20,
+    lineHeight: 24,
+    marginBottom: 20,
   },
-  modalArtist: { color: T.gold, fontSize: 13, fontWeight: "600", marginTop: 4 },
   modalQr: {
     backgroundColor: "#FFFFFF",
     padding: 14,
-    borderRadius: 18,
-    marginTop: 20,
+    borderRadius: 16,
   },
-  modalHint: {
-    color: T.sub,
-    fontSize: 12,
-    lineHeight: 18,
+  modalIdLabel: {
+    color: T.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    marginTop: 22,
+  },
+  modalId: {
+    color: T.gold,
+    fontSize: 15,
+    fontWeight: "800",
+    marginTop: 7,
     textAlign: "center",
-    marginTop: 16,
   },
-  modalIdRow: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: T.line,
-  },
-  modalId: { color: T.text, fontSize: 12, fontWeight: "700" },
-  modalBtn: { width: "100%", marginTop: 18 },
 });

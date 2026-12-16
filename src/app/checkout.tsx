@@ -40,8 +40,6 @@ const COLORS = {
 
 const PAD = 22;
 const DEFAULT_SERVICE_FEE = 5000;
-const STEPS = ["Tickets", "Review", "Payment"];
-const CURRENT_STEP = 1;
 
 const toAmount = (value?: string) => {
   const number = Number((value ?? "").replace(/[^\d]/g, ""));
@@ -52,37 +50,6 @@ const formatPrice = (value: number) =>
   `Rp${Math.max(0, value).toLocaleString("id-ID")}`;
 
 /* ---------- Small components ---------- */
-
-function StepIndicator() {
-  return (
-    <View style={styles.steps}>
-      {STEPS.map((label, index) => {
-        const done = index < CURRENT_STEP;
-        const active = index === CURRENT_STEP;
-
-        return (
-          <View key={label} style={styles.step}>
-            <View
-              style={[
-                styles.stepBar,
-                (done || active) && styles.stepBarOn,
-              ]}
-            />
-            <Text
-              style={[
-                styles.stepLabel,
-                done && styles.stepLabelDone,
-                active && styles.stepLabelActive,
-              ]}
-            >
-              {label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
 
 function Section({
   title,
@@ -151,6 +118,10 @@ export default function CheckoutScreen() {
     category: string;
     ticketCategory: string;
     date: string;
+    dateStart: string;
+    dateEnd: string;
+    venueId: string;
+    venueName: string;
     location: string;
     price: string;
     poster: string;
@@ -163,7 +134,13 @@ export default function CheckoutScreen() {
 
   const title = params.title || "Untitled event";
   const artist = params.artist || "Unknown artist";
-  const date = params.date || "Date to be announced";
+
+  const date =
+    params.date ||
+    (params.dateStart && params.dateEnd
+      ? `${params.dateStart} – ${params.dateEnd}`
+      : "Date to be announced");
+
   const location = params.location || "Location to be announced";
   const poster = params.poster || "";
 
@@ -197,6 +174,10 @@ export default function CheckoutScreen() {
         category: params.category || "",
         ticketCategory,
         date,
+        dateStart: params.dateStart || "",
+        dateEnd: params.dateEnd || "",
+        venueId: params.venueId || "",
+        venueName: params.venueName || "",
         location,
         price: String(price),
         poster,
@@ -213,10 +194,7 @@ export default function CheckoutScreen() {
     <>
       <StatusBar style="light" />
 
-      <SafeAreaView
-        style={styles.safe}
-        edges={["top", "bottom"]}
-      >
+      <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
         {/* HEADER */}
         <View style={styles.header}>
           <Pressable
@@ -241,8 +219,6 @@ export default function CheckoutScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scroll}
         >
-          <StepIndicator />
-
           <Text style={styles.pageTitle}>Review your order</Text>
           <Text style={styles.pageSubtitle}>
             Make sure everything is correct before continuing.
@@ -301,10 +277,6 @@ export default function CheckoutScreen() {
                     </Text>
                   </View>
                 </View>
-
-                <Text style={styles.ticketTotal}>
-                  {formatPrice(price * quantity)}
-                </Text>
               </View>
             </Section>
           </View>
@@ -371,10 +343,10 @@ export default function CheckoutScreen() {
           </View>
         </ScrollView>
 
-        {/* PURCHASE BAR */}
+        {/* ORIGINAL BOTTOM BAR */}
         <View style={styles.bottomBar}>
-          <View>
-            <Text style={styles.bottomLabel}>Total payment</Text>
+          <View style={styles.bottomPriceWrap}>
+            <Text style={styles.bottomLabel}>TOTAL PAYMENT</Text>
             <Text style={styles.bottomPrice}>
               {formatPrice(total)}
             </Text>
@@ -384,12 +356,12 @@ export default function CheckoutScreen() {
             onPress={handleContinue}
             accessibilityRole="button"
             style={({ pressed }) => [
-              styles.continueBtn,
+              styles.continueButton,
               pressed && styles.pressed,
             ]}
           >
             <Text style={styles.continueText}>Continue</Text>
-            <ArrowRight size={18} color={COLORS.ink} />
+            <ArrowRight size={17} color={COLORS.ink} />
           </Pressable>
         </View>
       </SafeAreaView>
@@ -441,34 +413,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: PAD,
     paddingTop: 16,
     paddingBottom: 150,
-  },
-  steps: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 24,
-  },
-  step: {
-    flex: 1,
-    gap: 9,
-  },
-  stepBar: {
-    height: 6,
-    borderRadius: 4,
-    backgroundColor: "rgba(255,255,255,0.1)",
-  },
-  stepBarOn: {
-    backgroundColor: COLORS.gold,
-  },
-  stepLabel: {
-    color: COLORS.muted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  stepLabelDone: {
-    color: COLORS.sub,
-  },
-  stepLabelActive: {
-    color: COLORS.gold,
   },
   pageTitle: {
     color: COLORS.white,
@@ -589,11 +533,6 @@ const styles = StyleSheet.create({
     color: COLORS.gold,
     fontSize: 11,
     fontWeight: "700",
-  },
-  ticketTotal: {
-    color: COLORS.white,
-    fontSize: 15,
-    fontWeight: "800",
   },
 
   /* Summary */
@@ -716,36 +655,43 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 
-  /* Purchase bar */
+  /* Original bottom bar */
   bottomBar: {
     position: "absolute",
-    bottom: 0,
     left: 0,
     right: 0,
+    bottom: 0,
+    zIndex: 20,
+    elevation: 20,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: PAD,
     paddingTop: 14,
     paddingBottom: 28,
-    backgroundColor: "rgba(12,12,17,0.98)",
+    backgroundColor: COLORS.background,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
+  bottomPriceWrap: {
+    flex: 1,
+  },
   bottomLabel: {
     color: COLORS.muted,
-    fontSize: 12,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1,
   },
   bottomPrice: {
     color: COLORS.goldLight,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "900",
-    marginTop: 2,
+    marginTop: 4,
   },
-  continueBtn: {
-    height: 52,
-    paddingHorizontal: 22,
-    borderRadius: 16,
+  continueButton: {
+    height: 44,
+    paddingHorizontal: 20,
+    borderRadius: 14,
     backgroundColor: COLORS.gold,
     flexDirection: "row",
     alignItems: "center",
@@ -754,7 +700,7 @@ const styles = StyleSheet.create({
   },
   continueText: {
     color: COLORS.ink,
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "900",
   },
 });

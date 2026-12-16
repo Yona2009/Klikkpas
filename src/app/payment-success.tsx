@@ -1,15 +1,18 @@
+
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
   Image,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -25,17 +28,18 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { saveTickets, type StoredTicket } from "../utils/ticketStorage";
 
 const COLORS = {
-  background: "#08080B",
-  surface: "#121218",
-  raised: "#1B1B23",
-  gold: "#D4AF37",
-  goldLight: "#F5D77A",
-  goldSoft: "rgba(212,175,55,0.12)",
-  goldLine: "rgba(212,175,55,0.32)",
-  white: "#FFFFFF",
-  sub: "#B9B9C2",
-  muted: "#8E8E99",
-  border: "rgba(255,255,255,0.08)",
+  background: "#050507",
+  surface: "#101013",
+  raised: "#18181E",
+  gold: "#D6B46A",
+  goldLight: "#F2D99A",
+  goldDark: "#B89143",
+  goldSoft: "rgba(214,180,106,0.12)",
+  goldLine: "rgba(214,180,106,0.2)",
+  white: "#F5F1E8",
+  sub: "#96939A",
+  muted: "#66636B",
+  border: "rgba(255,255,255,0.075)",
   ink: "#15110A",
   paid: "#8BD5A1",
   danger: "#F0A0A0",
@@ -51,23 +55,102 @@ const toAmount = (value?: string) => {
 const formatPrice = (value: number) =>
   `Rp${Math.max(0, value).toLocaleString("id-ID")}`;
 
-/* ---------- Small components ---------- */
+function Reveal({
+  children,
+  delay = 0,
+  style,
+}: {
+  children: ReactNode;
+  delay?: number;
+  style?: object;
+}) {
+  const progress = useRef(new Animated.Value(0)).current;
 
-function InfoRow({ label, value, selectable = false }: { label: string; value: string; selectable?: boolean }) {
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 500,
+      delay,
+      useNativeDriver: true,
+    });
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [delay, progress]);
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [12, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function GlassCard({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: object;
+}) {
+  return (
+    <View style={[styles.glassCard, style]}>
+      <BlurView intensity={20} tint="dark" style={styles.glassBlur}>
+        <LinearGradient
+          colors={[
+            "rgba(255,255,255,0.055)",
+            "rgba(255,255,255,0.015)",
+          ]}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.glassContent}>{children}</View>
+      </BlurView>
+    </View>
+  );
+}
+
+function InfoRow({
+  label,
+  value,
+  selectable = false,
+}: {
+  label: string;
+  value: string;
+  selectable?: boolean;
+}) {
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue} numberOfLines={1} selectable={selectable}>
+      <Text
+        style={styles.infoValue}
+        numberOfLines={1}
+        selectable={selectable}
+      >
         {value}
       </Text>
     </View>
   );
 }
 
-/* ---------- Screen ---------- */
-
 export default function PaymentSuccessScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+
   const hasSaved = useRef(false);
   const reveal = useRef(new Animated.Value(0)).current;
 
@@ -82,6 +165,10 @@ export default function PaymentSuccessScreen() {
     category?: string;
     ticketCategory?: string;
     date?: string;
+    dateStart?: string;
+    dateEnd?: string;
+    venueId?: string;
+    venueName?: string;
     location?: string;
     price?: string;
     poster?: string;
@@ -91,11 +178,30 @@ export default function PaymentSuccessScreen() {
     serviceFee?: string;
     total?: string;
     paymentMethod?: string;
+    paymentMethodId?: string;
   }>();
 
   const ticketCategory = params.ticketCategory || "Regular";
-  const quantity = Math.min(MAX_QUANTITY, Math.max(1, toAmount(params.quantity) || 1));
+
+  const quantity = Math.min(
+    MAX_QUANTITY,
+    Math.max(1, toAmount(params.quantity) || 1)
+  );
+
   const total = toAmount(params.total);
+
+  const eventDate =
+    params.date ||
+    (params.dateStart && params.dateEnd
+      ? `${params.dateStart} – ${params.dateEnd}`
+      : "Event date to be announced");
+
+  const eventVenue =
+    params.venueName ||
+    params.location ||
+    "Event location to be announced";
+
+  const paymentMethod = params.paymentMethod || "Payment method";
 
   const [transactionId] = useState(
     () => `KP-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
@@ -103,7 +209,6 @@ export default function PaymentSuccessScreen() {
 
   const isBlocked = isSaving || saveError;
 
-  /* Entrance animation for the success mark */
   useEffect(() => {
     Animated.spring(reveal, {
       toValue: 1,
@@ -113,7 +218,6 @@ export default function PaymentSuccessScreen() {
     }).start();
   }, [reveal]);
 
-  /* Save purchased tickets once per attempt */
   useEffect(() => {
     if (hasSaved.current) return;
 
@@ -139,13 +243,13 @@ export default function PaymentSuccessScreen() {
               artist: params.artist || "",
               category: params.category || "",
               ticketCategory,
-              date: params.date || "",
-              location: params.location || "",
+              date: eventDate,
+              location: eventVenue,
               price: params.price || "0",
               poster: params.poster || "",
               status: "upcoming",
               purchasedAt,
-              paymentMethod: params.paymentMethod || "Payment method",
+              paymentMethod,
               qrCode: `KLIKKPAS|${transactionId}|${ticketId}`,
             };
           }
@@ -156,6 +260,7 @@ export default function PaymentSuccessScreen() {
         setIsSaving(false);
       } catch (error) {
         console.error("Failed to save purchased tickets:", error);
+
         setSaveError(true);
         setIsSaving(false);
       }
@@ -169,11 +274,12 @@ export default function PaymentSuccessScreen() {
     params.title,
     params.artist,
     params.category,
-    params.date,
-    params.location,
     params.price,
     params.poster,
-    params.paymentMethod,
+    ticketCategory,
+    eventDate,
+    eventVenue,
+    paymentMethod,
     retryCount,
   ]);
 
@@ -189,26 +295,22 @@ export default function PaymentSuccessScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <View style={styles.safe}>
       <StatusBar style="light" />
 
       <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingTop: Math.max(insets.top, 12),
+            paddingBottom: Math.max(insets.bottom, 18),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        bounces={false}
       >
-        {/* BRAND */}
-        <View style={styles.brand}>
-          <LinearGradient
-            colors={[COLORS.goldLight, COLORS.gold]}
-            style={styles.brandIcon}
-          >
-            <Ticket size={17} color={COLORS.ink} />
-          </LinearGradient>
-          <Text style={styles.brandName}>KLIKKPAS</Text>
-        </View>
-
-        {/* SUCCESS */}
-        <View style={styles.hero}>
+        <Reveal delay={50} style={styles.hero}>
           <Animated.View
             style={[
               styles.checkRing,
@@ -229,310 +331,329 @@ export default function PaymentSuccessScreen() {
               colors={[COLORS.goldLight, COLORS.gold]}
               style={styles.checkCore}
             >
-              <Check size={44} color={COLORS.ink} strokeWidth={3} />
+              <Check size={42} color={COLORS.ink} strokeWidth={3} />
             </LinearGradient>
           </Animated.View>
 
-          <Text style={styles.title}>Payment successful</Text>
+          <Text style={styles.title}>Order successful</Text>
+
           <Text style={styles.subtitle}>
-            Your payment has been completed. Your tickets are ready.
+            Your demo order has been completed. Your tickets are ready.
           </Text>
 
           <View style={styles.confirmPill}>
             <ShieldCheck size={14} color={COLORS.goldLight} />
-            <Text style={styles.confirmText}>Payment confirmed</Text>
+            <Text style={styles.confirmText}>Order confirmed</Text>
           </View>
-        </View>
+        </Reveal>
 
-        {/* AMOUNT */}
-        <View style={styles.amountCard}>
-          <Text style={styles.amountLabel}>Total paid</Text>
-          <Text style={styles.amountValue}>{formatPrice(total)}</Text>
+        <Reveal delay={120}>
+          <GlassCard style={styles.amountCard}>
+            <Text style={styles.amountLabel}>TOTAL ORDER</Text>
 
-          <View style={styles.divider} />
+            <Text style={styles.amountValue}>
+              {formatPrice(total)}
+            </Text>
 
-          <InfoRow
-            label="Payment method"
-            value={params.paymentMethod || "Payment method"}
-          />
-          <InfoRow
-            label="Ticket category"
-            value={ticketCategory}
-          />
-          <InfoRow
-            label="Tickets"
-            value={`${quantity} ${quantity > 1 ? "tickets" : "ticket"}`}
-          />
-        </View>
+            <View style={styles.divider} />
 
-        {/* EVENT */}
-        <View style={styles.eventCard}>
-          {params.poster ? (
-            <Image source={{ uri: params.poster }} style={styles.poster} />
+            <InfoRow label="Payment method" value={paymentMethod} />
+            <InfoRow label="Ticket category" value={ticketCategory} />
+            <InfoRow
+              label="Tickets"
+              value={`${quantity} ${quantity > 1 ? "tickets" : "ticket"}`}
+            />
+          </GlassCard>
+        </Reveal>
+
+        <Reveal delay={190}>
+          <GlassCard style={styles.eventCard}>
+            <View style={styles.eventContent}>
+              {params.poster ? (
+                <Image
+                  source={{ uri: params.poster }}
+                  style={styles.poster}
+                />
+              ) : (
+                <View style={[styles.poster, styles.posterFallback]}>
+                  <Ticket size={22} color={COLORS.gold} />
+                </View>
+              )}
+
+              <View style={styles.eventText}>
+                <Text style={styles.artist} numberOfLines={1}>
+                  {params.artist || "Artist"}
+                </Text>
+
+                <Text style={styles.eventTitle} numberOfLines={2}>
+                  {params.title || "Concert ticket"}
+                </Text>
+
+                <View style={styles.metaRow}>
+                  <CalendarDays size={13} color={COLORS.gold} />
+                  <Text style={styles.metaText} numberOfLines={2}>
+                    {eventDate}
+                  </Text>
+                </View>
+
+                <View style={styles.metaRow}>
+                  <MapPin size={13} color={COLORS.gold} />
+                  <Text style={styles.metaText} numberOfLines={2}>
+                    {eventVenue}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </GlassCard>
+        </Reveal>
+
+        <Reveal delay={250}>
+          <GlassCard style={styles.txCard}>
+            <View style={styles.txHead}>
+              <Receipt size={16} color={COLORS.gold} />
+              <Text style={styles.txTitle}>Transaction details</Text>
+            </View>
+
+            <InfoRow
+              label="Transaction ID"
+              value={transactionId}
+              selectable
+            />
+
+            <View style={styles.divider} />
+
+            <View style={styles.txStatusRow}>
+              <Text style={styles.infoLabel}>Status</Text>
+
+              <View style={styles.paidPill}>
+                <Check size={11} color={COLORS.paid} strokeWidth={3} />
+                <Text style={styles.paidText}>Demo completed</Text>
+              </View>
+            </View>
+          </GlassCard>
+        </Reveal>
+
+        <Reveal delay={300}>
+          {saveError ? (
+            <View style={styles.errorCard}>
+              <Text style={styles.errorText}>
+                Tickets could not be saved. Please try again before leaving
+                this page.
+              </Text>
+
+              <Pressable
+                onPress={handleRetry}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.retryBtn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.retryText}>Try again</Text>
+              </Pressable>
+            </View>
           ) : (
-            <View style={[styles.poster, styles.posterFallback]}>
-              <Ticket size={22} color={COLORS.gold} />
+            <View style={styles.saveRow}>
+              {isSaving ? (
+                <ActivityIndicator
+                  size="small"
+                  color={COLORS.goldLight}
+                />
+              ) : (
+                <Check
+                  size={15}
+                  color={COLORS.paid}
+                  strokeWidth={3}
+                />
+              )}
+
+              <Text style={styles.saveText}>
+                {isSaving
+                  ? "Saving your tickets…"
+                  : "Your tickets are saved to My Tickets."}
+              </Text>
             </View>
           )}
+        </Reveal>
 
-          <View style={styles.eventText}>
-            <Text style={styles.artist} numberOfLines={1}>
-              {params.artist || "Artist"}
-            </Text>
-            <Text style={styles.eventTitle} numberOfLines={2}>
-              {params.title || "Concert ticket"}
-            </Text>
-
-            <View style={styles.metaRow}>
-              <CalendarDays size={12} color={COLORS.gold} />
-              <Text style={styles.metaText} numberOfLines={1}>
-                {params.date || "Event date"}
-              </Text>
-            </View>
-
-            <View style={styles.metaRow}>
-              <MapPin size={12} color={COLORS.gold} />
-              <Text style={styles.metaText} numberOfLines={1}>
-                {params.location || "Event location"}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* TRANSACTION */}
-        <View style={styles.txCard}>
-          <View style={styles.txHead}>
-            <Receipt size={16} color={COLORS.gold} />
-            <Text style={styles.txTitle}>Transaction details</Text>
-          </View>
-
-          <InfoRow label="Transaction ID" value={transactionId} selectable />
-
-          <View style={styles.divider} />
-
-          <View style={styles.txStatusRow}>
-            <Text style={styles.infoLabel}>Status</Text>
-
-            <View style={styles.paidPill}>
-              <Check size={11} color={COLORS.paid} strokeWidth={3} />
-              <Text style={styles.paidText}>Paid</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* SAVE STATUS */}
-        {saveError ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>
-              Tickets could not be saved. Please try again before leaving this
-              page.
-            </Text>
-
-            <Pressable
-              onPress={handleRetry}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.retryText}>Try again</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View style={styles.saveRow}>
-            {isSaving ? (
-              <ActivityIndicator size="small" color={COLORS.goldLight} />
+        <Reveal delay={350}>
+          <Pressable
+            onPress={handleViewTickets}
+            disabled={isBlocked}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isBlocked }}
+            style={({ pressed }) => [
+              styles.cta,
+              isBlocked && styles.ctaDisabled,
+              pressed && !isBlocked && styles.pressed,
+            ]}
+          >
+            {isBlocked ? (
+              <View style={styles.ctaInner}>
+                <Text style={styles.ctaTextDisabled}>
+                  View my tickets
+                </Text>
+              </View>
             ) : (
-              <Check size={15} color={COLORS.paid} strokeWidth={3} />
+              <LinearGradient
+                colors={[COLORS.goldLight, COLORS.gold]}
+                style={styles.ctaInner}
+              >
+                <Text style={styles.ctaText}>View my tickets</Text>
+                <ArrowRight size={18} color={COLORS.ink} />
+              </LinearGradient>
             )}
-
-            <Text style={styles.saveText}>
-              {isSaving
-                ? "Saving your tickets…"
-                : "Your tickets are saved to My Tickets."}
-            </Text>
-          </View>
-        )}
-
-        {/* ACTION */}
-        <Pressable
-          onPress={handleViewTickets}
-          disabled={isBlocked}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isBlocked }}
-          style={({ pressed }) => [
-            styles.cta,
-            isBlocked && styles.ctaDisabled,
-            pressed && !isBlocked && styles.pressed,
-          ]}
-        >
-          {isBlocked ? (
-            <View style={styles.ctaInner}>
-              <Text style={styles.ctaTextDisabled}>View my tickets</Text>
-            </View>
-          ) : (
-            <LinearGradient
-              colors={[COLORS.goldLight, COLORS.gold]}
-              style={styles.ctaInner}
-            >
-              <Text style={styles.ctaText}>View my tickets</Text>
-              <ArrowRight size={18} color={COLORS.ink} />
-            </LinearGradient>
-          )}
-        </Pressable>
+          </Pressable>
+        </Reveal>
 
         <Text style={styles.footer}>
           Thank you for choosing KlikkPas.
           {"\n"}Enjoy your experience!
         </Text>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  safe: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
   scroll: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
     paddingHorizontal: 22,
-    paddingTop: 14,
-    paddingBottom: 36,
+    gap: 14,
   },
-  pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
-
-  /* Brand */
-  brand: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    marginBottom: 26,
-  },
-  brandIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandName: {
-    color: COLORS.white,
-    fontSize: 14,
-    fontWeight: "800",
-    letterSpacing: 2.5,
+  pressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.98 }],
   },
 
-  /* Success */
   hero: {
     alignItems: "center",
+    marginBottom: 2,
   },
   checkRing: {
-    width: 128,
-    height: 128,
-    borderRadius: 64,
+    width: 116,
+    height: 116,
+    borderRadius: 58,
     borderWidth: 1,
     borderColor: COLORS.goldLine,
-    backgroundColor: "rgba(212,175,55,0.06)",
+    backgroundColor: "rgba(214,180,106,0.06)",
     alignItems: "center",
     justifyContent: "center",
   },
   checkCore: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     color: COLORS.white,
-    fontSize: 26,
-    fontWeight: "800",
+    fontSize: 25,
+    fontWeight: "900",
     letterSpacing: -0.7,
     textAlign: "center",
-    marginTop: 24,
+    marginTop: 18,
   },
   subtitle: {
-    color: COLORS.muted,
-    fontSize: 13,
-    lineHeight: 20,
+    color: COLORS.sub,
+    fontSize: 12,
+    lineHeight: 18,
     textAlign: "center",
-    marginTop: 8,
-    paddingHorizontal: 8,
+    marginTop: 7,
+    maxWidth: 310,
   },
   confirmPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    height: 30,
+    height: 29,
     paddingHorizontal: 12,
-    marginTop: 16,
+    marginTop: 13,
     borderRadius: 10,
     backgroundColor: COLORS.goldSoft,
-  },
-  confirmText: {
-    color: COLORS.goldLight,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-
-  /* Amount */
-  amountCard: {
-    marginTop: 26,
-    padding: 20,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.goldLine,
   },
+  confirmText: {
+    color: COLORS.goldLight,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+
+  glassCard: {
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: "rgba(255,255,255,0.025)",
+  },
+  glassBlur: {
+    flex: 1,
+  },
+  glassContent: {
+    padding: 16,
+  },
+  amountCard: {
+    borderColor: COLORS.goldLine,
+  },
   amountLabel: {
-    color: COLORS.muted,
-    fontSize: 13,
+    color: COLORS.gold,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.6,
     textAlign: "center",
   },
   amountValue: {
     color: COLORS.goldLight,
-    fontSize: 32,
+    fontSize: 29,
     fontWeight: "900",
     letterSpacing: -0.8,
     textAlign: "center",
-    marginTop: 6,
+    marginTop: 5,
   },
   divider: {
     height: 1,
     backgroundColor: COLORS.border,
-    marginVertical: 16,
+    marginVertical: 12,
   },
   infoRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    marginBottom: 10,
+    marginBottom: 9,
   },
   infoLabel: {
     color: COLORS.muted,
-    fontSize: 13,
+    fontSize: 11,
   },
   infoValue: {
     color: COLORS.white,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "700",
     flexShrink: 1,
     textAlign: "right",
   },
 
-  /* Event */
   eventCard: {
+    width: "100%",
+  },
+  eventContent: {
     flexDirection: "row",
-    gap: 14,
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    gap: 13,
   },
   poster: {
-    width: 80,
-    height: 100,
-    borderRadius: 14,
+    width: 76,
+    height: 96,
+    borderRadius: 13,
     backgroundColor: COLORS.raised,
   },
   posterFallback: {
@@ -549,14 +670,14 @@ const styles = StyleSheet.create({
   },
   artist: {
     color: COLORS.goldLight,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
   },
   eventTitle: {
     color: COLORS.white,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
-    lineHeight: 20,
+    lineHeight: 19,
   },
   metaRow: {
     flexDirection: "row",
@@ -565,28 +686,22 @@ const styles = StyleSheet.create({
   },
   metaText: {
     color: COLORS.sub,
-    fontSize: 12,
+    fontSize: 11,
     flex: 1,
   },
 
-  /* Transaction */
   txCard: {
-    marginTop: 14,
-    padding: 18,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    width: "100%",
   },
   txHead: {
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
-    marginBottom: 14,
+    marginBottom: 13,
   },
   txTitle: {
     color: COLORS.white,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
   },
   txStatusRow: {
@@ -598,32 +713,30 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 26,
+    height: 25,
     paddingHorizontal: 10,
     borderRadius: 9,
     backgroundColor: "rgba(139,213,161,0.12)",
   },
   paidText: {
     color: COLORS.paid,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
   },
 
-  /* Save status */
   saveRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 9,
-    marginTop: 22,
+    paddingVertical: 3,
   },
   saveText: {
     color: COLORS.sub,
-    fontSize: 12,
+    fontSize: 11,
   },
   errorCard: {
-    marginTop: 22,
-    padding: 16,
+    padding: 15,
     borderRadius: 16,
     backgroundColor: "rgba(220,70,70,0.08)",
     borderWidth: 1,
@@ -631,29 +744,27 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: COLORS.danger,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 11,
+    lineHeight: 17,
   },
   retryBtn: {
     alignSelf: "flex-start",
     height: 32,
     justifyContent: "center",
     paddingHorizontal: 14,
-    marginTop: 12,
+    marginTop: 10,
     borderRadius: 10,
     backgroundColor: "rgba(220,70,70,0.15)",
   },
   retryText: {
     color: COLORS.danger,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
   },
 
-  /* CTA */
   cta: {
-    height: 54,
-    marginTop: 22,
-    borderRadius: 16,
+    height: 52,
+    borderRadius: 15,
     overflow: "hidden",
   },
   ctaInner: {
@@ -665,7 +776,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     color: COLORS.ink,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
   },
   ctaDisabled: {
@@ -675,14 +786,14 @@ const styles = StyleSheet.create({
   },
   ctaTextDisabled: {
     color: COLORS.muted,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
   },
   footer: {
     color: COLORS.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 11,
+    lineHeight: 17,
     textAlign: "center",
-    marginTop: 22,
+    marginTop: 1,
   },
 });
